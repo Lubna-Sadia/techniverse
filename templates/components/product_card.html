@@ -1,0 +1,50 @@
+{% load static %}
+<a href="{% url 'product_detail' product.slug %}" class="product-card">
+
+  {% if product.discount_percent > 0 %}
+    <span class="badge badge--discount" style="position:absolute;top:10px;left:10px;z-index:1;">
+      -{{ product.discount_percent }}%
+    </span>
+  {% endif %}
+
+  <button
+    class="product-card__compare-btn"
+    onclick="toggleCompare(event, '{{ product.id }}', '{{ product.title|truncatechars:40 }}')"
+    data-product-id="{{ product.id }}"
+    aria-label="Add to compare"
+  >+ Compare</button>
+
+  <div class="product-card__img-wrap">
+    {% if product.image_url %}
+      <img
+        src="{{ product.image_url }}"
+        alt="{{ product.title }}"
+        loading="lazy"
+        onerror="this.src='{% static 'images/placeholder.svg' %}'"
+      />
+    {% else %}
+      <img src="{% static 'images/placeholder.svg' %}" alt="No image" />
+    {% endif %}
+  </div>
+
+  <div class="product-card__body">
+    <div class="product-card__retailer">{{ product.retailer.name }}</div>
+    <div class="product-card__title">{{ product.title }}</div>
+    {% if product.brand %}
+      <div class="product-card__brand">{{ product.brand }}</div>
+    {% endif %}
+  </div>
+
+  <div class="product-card__footer">
+    <div class="product-card__price">
+      <span class="product-card__price-offer">৳{{ product.display_price|floatformat:"0" }}</span>
+      {% if product.has_offer %}
+        <span class="product-card__price-regular">৳{{ product.regular_price|floatformat:"0" }}</span>
+      {% endif %}
+    </div>
+    {% if product.category %}
+      <span class="badge badge--retailer">{{ product.category.name }}</span>
+    {% endif %}
+  </div>
+
+</a>

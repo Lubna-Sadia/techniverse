@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% load product_tags %}
+
+{% block title %}Compare Products — DealFinder BD{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-top:36px;padding-bottom:60px;">
+
+  <div class="section__header">
+    <h1 class="section__title">Compare <span>Products</span></h1>
+  </div>
+
+  {% if products %}
+  <div style="overflow-x:auto;">
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th style="width:160px;">Spec</th>
+          {% for p in products %}
+            <th>
+              <a href="{% url 'product_detail' p.slug %}" style="color:var(--c-text);font-family:var(--font-body);font-size:0.87rem;font-weight:500;">
+                {{ p.title|truncatechars:60 }}
+              </a>
+            </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+
+        <!-- Image row -->
+        <tr>
+          <td>Image</td>
+          {% for p in products %}
+            <td>
+              <img src="{{ p.image_url }}" alt="{{ p.title }}" style="max-width:120px;max-height:120px;object-fit:contain;" />
+            </td>
+          {% endfor %}
+        </tr>
+
+        <!-- Retailer -->
+        <tr>
+          <td>Retailer</td>
+          {% for p in products %}
+            <td><span class="badge badge--retailer">{{ p.retailer.name }}</span></td>
+          {% endfor %}
+        </tr>
+
+        <!-- Brand -->
+        <tr>
+          <td>Brand</td>
+          {% for p in products %}
+            <td>{{ p.brand|default:"—" }}</td>
+          {% endfor %}
+        </tr>
+
+        <!-- Category -->
+        <tr>
+          <td>Category</td>
+          {% for p in products %}
+            <td>{{ p.category.name|default:"—" }}</td>
+          {% endfor %}
+        </tr>
+
+        <!-- Price -->
+        <tr>
+          <td>Offer Price</td>
+          {% for p in products %}
+            <td style="font-family:var(--font-display);font-size:1rem;">
+              ৳{{ p.display_price|floatformat:"0" }}
+              {% if p.discount_percent > 0 %}
+                <br><span class="badge badge--discount">-{{ p.discount_percent }}%</span>
+              {% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+
+        <!-- Regular Price -->
+        <tr>
+          <td>Regular Price</td>
+          {% for p in products %}
+            <td style="text-decoration:{% if p.has_offer %}line-through{% endif %};color:var(--c-text-muted);">
+              ৳{{ p.regular_price|floatformat:"0" }}
+            </td>
+          {% endfor %}
+        </tr>
+
+        <!-- Dynamic Specs -->
+        {% for spec_key in all_spec_keys %}
+        <tr>
+          <td>{{ spec_key }}</td>
+          {% for p in products %}
+            <td>{{ p.specs|get_item:spec_key }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+
+        <!-- Buy Button -->
+        <tr>
+          <td>Buy</td>
+          {% for p in products %}
+            <td>
+              <a href="{{ p.source_url }}" target="_blank" class="btn btn--primary" style="font-size:0.78rem;padding:8px 14px;">
+                Buy at {{ p.retailer.name }} ↗
+              </a>
+            </td>
+          {% endfor %}
+        </tr>
+
+      </tbody>
+    </table>
+  </div>
+
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-state__icon">⚖️</div>
+      <div class="empty-state__title">No products to compare</div>
+      <p>Browse products and click "+ Compare" to add them here.</p>
+      <a href="{% url 'product_list' %}" class="btn btn--primary" style="margin-top:20px;">Browse Products</a>
+    </div>
+  {% endif %}
+
+</div>
+{% endblock %}

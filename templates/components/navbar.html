@@ -1,0 +1,29 @@
+<nav class="navbar">
+  <div class="container navbar__inner">
+    <a href="{% url 'home' %}" class="navbar__logo">
+      Deal<span>Finder</span>
+    </a>
+
+    <form class="navbar__search" action="{% url 'product_list' %}" method="get">
+      <input
+        type="text"
+        name="q"
+        placeholder="Search laptops, GPUs, phones..."
+        value="{{ request.GET.q }}"
+        autocomplete="off"
+      />
+      <button type="submit" class="navbar__search-btn" aria-label="Search">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+      </button>
+    </form>
+
+    <nav class="navbar__links">
+      <a href="{% url 'home' %}" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>Home</a>
+      <a href="{% url 'product_list' %}" {% if request.resolver_match.url_name == 'product_list' %}class="active"{% endif %}>All Products</a>
+      <a href="{% url 'product_list' %}?on_sale=1">🔥 Deals</a>
+      <a href="{% url 'compare' %}">Compare</a>
+    </nav>
+  </div>
+</nav>

@@ -1,0 +1,201 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ product.title }} — DealFinder BD{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-top:36px;padding-bottom:60px;">
+
+  <!-- Breadcrumb -->
+  <div style="font-size:0.82rem;color:var(--c-text-muted);margin-bottom:24px;display:flex;gap:8px;align-items:center;">
+    <a href="{% url 'home' %}">Home</a>
+    <span>›</span>
+    <a href="{% url 'product_list' %}">Products</a>
+    {% if product.category %}
+      <span>›</span>
+      <a href="{% url 'product_list' %}?category={{ product.category.slug }}">{{ product.category.name }}</a>
+    {% endif %}
+    <span>›</span>
+    <span style="color:var(--c-text);">{{ product.title|truncatechars:50 }}</span>
+  </div>
+
+  <!-- Main Detail Layout -->
+  <div class="detail-layout">
+
+    <!-- Image -->
+    <div class="detail-img-wrap">
+      <img
+        src="{{ product.image_url }}"
+        alt="{{ product.title }}"
+        onerror="this.src='{% static 'images/placeholder.svg' %}'"
+      />
+    </div>
+
+    <!-- Info -->
+    <div class="detail-info">
+
+      {% if product.brand %}
+        <div class="detail-brand">{{ product.brand }}</div>
+      {% endif %}
+
+      <h1 class="detail-title">{{ product.title }}</h1>
+
+      <div class="detail-retailer">
+        <span>Available at</span>
+        <span class="badge badge--retailer">{{ product.retailer.name }}</span>
+        {% if product.category %}
+          <span class="badge badge--new">{{ product.category.name }}</span>
+        {% endif %}
+      </div>
+
+      <!-- Pricing -->
+      <div class="detail-pricing">
+        <div class="detail-price-offer">
+          <small>৳</small>{{ product.display_price|floatformat:"0" }}
+          {% if product.discount_percent > 0 %}
+            <span class="badge badge--discount" style="margin-left:8px;font-size:0.85rem;">
+              -{{ product.discount_percent }}% OFF
+            </span>
+          {% endif %}
+        </div>
+
+        {% if product.has_offer %}
+          <div class="detail-price-regular">
+            Regular price: <s>৳{{ product.regular_price|floatformat:"0" }}</s>
+            &nbsp;·&nbsp; You save: <span style="color:var(--c-success);">৳{{ product.savings|floatformat:"0" }}</span>
+          </div>
+        {% endif %}
+
+        {% if product.offer_deadline %}
+          <div style="font-size:0.82rem;color:var(--c-warning);">
+            ⏳ Offer ends: {{ product.offer_deadline|date:"N j, Y" }}
+          </div>
+        {% endif %}
+
+        <div style="font-size:0.78rem;color:var(--c-text-muted);">
+          Last updated: {{ product.last_scraped_at|date:"N j, Y" }}
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="detail-actions">
+        <a
+          href="{{ product.source_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn--buy"
+        >
+          Buy at {{ product.retailer.name }} ↗
+        </a>
+        <button
+          class="btn btn--compare-add"
+          onclick="toggleCompare(event, '{{ product.id }}', '{{ product.title|truncatechars:40 }}')"
+          data-product-id="{{ product.id }}"
+        >
+          + Compare
+        </button>
+      </div>
+
+      <!-- Specs -->
+      {% if product.specs %}
+      <div class="specs-section">
+        <h3>Specifications</h3>
+        <table class="specs-table">
+          {% for key, value in product.specs.items %}
+          <tr>
+            <td>{{ key }}</td>
+            <td>{{ value }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+
+  <!-- Price History Chart -->
+  {% if price_history_json != '[]' %}
+  <div class="chart-section" style="margin-top:40px;">
+    <h3>Price History</h3>
+    <canvas id="priceChart"></canvas>
+  </div>
+  {% endif %}
+
+  <!-- Similar Products -->
+  {% if similar %}
+  <section class="section" style="padding-top:48px;">
+    <div class="section__header">
+      <h2 class="section__title">Similar <span>Products</span></h2>
+      <a href="{% url 'product_list' %}?category={{ product.category.slug }}" class="section__link">
+        See all {{ product.category.name }} →
+      </a>
+    </div>
+    <div class="product-grid">
+      {% for p in similar %}
+        {% with product=p %}
+          {% include 'components/product_card.html' %}
+        {% endwith %}
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const priceHistoryData = {{ price_history_json|safe }};
+
+  if (priceHistoryData.length > 0) {
+    const ctx = document.getElementById('priceChart').getContext('2d');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: priceHistoryData.map(d => d.date),
+        datasets: [{
+          label: 'Offer Price (৳)',
+          data: priceHistoryData.map(d => d.price),
+          borderColor: '#8EB69B',
+          backgroundColor: 'rgba(142,182,155,0.08)',
+          borderWidth: 2,
+          pointBackgroundColor: '#8EB69B',
+          pointRadius: 4,
+          tension: 0.3,
+          fill: true,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => '৳' + ctx.raw.toLocaleString()
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#8EB69B', font: { size: 11 } },
+            grid: { color: 'rgba(255,255,255,0.04)' }
+          },
+          y: {
+            ticks: {
+              color: '#8EB69B',
+              font: { size: 11 },
+              callback: v => '৳' + v.toLocaleString()
+            },
+            grid: { color: 'rgba(255,255,255,0.04)' }
+          }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

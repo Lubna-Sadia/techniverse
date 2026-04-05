@@ -1,0 +1,45 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}DealFinder BD — Best Tech Deals{% endblock %}</title>
+  <meta name="description" content="Find the best tech deals from StarTech, Techland, Ryans and more — all in one place." />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='28'>🔍</text></svg>" />
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="page-wrapper">
+
+  <!-- Navbar -->
+  {% include 'components/navbar.html' %}
+
+  <!-- Main Content -->
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Compare Bar (floating, shown when items are queued) -->
+  <div class="compare-bar" id="compareBar">
+    <div class="compare-bar__items" id="compareItems"></div>
+    <a href="#" class="btn btn--primary" id="compareBtn">Compare</a>
+    <button class="btn btn--secondary" onclick="clearCompare()">Clear</button>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer__inner">
+      <div class="footer__brand">Deal<span>Finder</span> BD</div>
+      <div class="footer__note">
+        Prices scraped from StarTech, Techland &amp; Ryans. Always verify on the retailer's site.
+      </div>
+    </div>
+  </footer>
+
+  <!-- JS -->
+  <script src="{% static 'js/compare.js' %}"></script>
+  <script src="{% static 'js/main.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

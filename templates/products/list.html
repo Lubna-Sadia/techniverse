@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}
+  {% if current_filters.q %}
+    "{{ current_filters.q }}" — DealFinder BD
+  {% elif current_filters.category %}
+    {{ current_filters.category|title }} Deals — DealFinder BD
+  {% else %}
+    All Products — DealFinder BD
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-top:32px;padding-bottom:60px;">
+
+  <div class="products-layout">
+
+    <!-- Sidebar Filters -->
+    <aside class="sidebar">
+      <div class="sidebar__title">Filter</div>
+
+      <form method="get" action="{% url 'product_list' %}" id="filterForm">
+        <!-- Preserve search query -->
+        {% if current_filters.q %}
+          <input type="hidden" name="q" value="{{ current_filters.q }}" />
+        {% endif %}
+        <!-- Preserve sort -->
+        <input type="hidden" name="sort" value="{{ current_filters.sort }}" id="sortInput" />
+
+        <!-- Category -->
+        <div class="filter-group">
+          <div class="filter-group__label">Category</div>
+          <select name="category" onchange="this.form.submit()">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+              <option value="{{ cat.slug }}" {% if current_filters.category == cat.slug %}selected{% endif %}>
+                {{ cat.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Retailer -->
+        <div class="filter-group">
+          <div class="filter-group__label">Retailer</div>
+          <select name="retailer" onchange="this.form.submit()">
+            <option value="">All Retailers</option>
+            {% for r in retailers %}
+              <option value="{{ r.slug }}" {% if current_filters.retailer == r.slug %}selected{% endif %}>
+                {{ r.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Brand -->
+        <div class="filter-group">
+          <div class="filter-group__label">Brand</div>
+          <select name="brand" onchange="this.form.submit()">
+            <option value="">All Brands</option>
+            {% for b in brands %}
+              <option value="{{ b }}" {% if current_filters.brand == b %}selected{% endif %}>{{ b }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Price Range -->
+        <div class="filter-group">
+          <div class="filter-group__label">Price (৳ BDT)</div>
+          <div class="price-range">
+            <input
+              type="number"
+              name="min_price"
+              placeholder="Min"
+              value="{{ current_filters.min_price }}"
+              min="0"
+            />
+            <input
+              type="number"
+              name="max_price"
+              placeholder="Max"
+              value="{{ current_filters.max_price }}"
+              min="0"
+            />
+          </div>
+        </div>
+
+        <!-- On Sale -->
+        <div class="filter-group">
+          <label class="filter-checkbox">
+            <input
+              type="checkbox"
+              name="on_sale"
+              value="1"
+              {% if current_filters.on_sale == '1' %}checked{% endif %}
+              onchange="this.form.submit()"
+            />
+            On Sale Only
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--full">Apply Filters</button>
+
+        {% if current_filters.q or current_filters.category or current_filters.retailer or current_filters.brand or current_filters.min_price or current_filters.on_sale %}
+          <a href="{% url 'product_list' %}" class="btn btn--secondary btn--full" style="margin-top:8px;">
+            Clear Filters
+          </a>
+        {% endif %}
+      </form>
+    </aside>
+
+    <!-- Product Area -->
+    <div>
+
+      <!-- Sort Bar -->
+      <div class="sort-bar">
+        <div class="sort-bar__count">
+          <strong>{{ total_count }}</strong> product{% if total_count != 1 %}s{% endif %}
+          {% if current_filters.q %} for "<em>{{ current_filters.q }}</em>"{% endif %}
+        </div>
+        <div class="sort-bar__options">
+          {% with sorts=current_filters.sort %}
+          <a href="?{% include 'components/query_string.html' with sort='newest' %}"
+             class="sort-btn {% if sorts == 'newest' or not sorts %}active{% endif %}">Newest</a>
+          <a href="?{% include 'components/query_string.html' with sort='price_asc' %}"
+             class="sort-btn {% if sorts == 'price_asc' %}active{% endif %}">Price ↑</a>
+          <a href="?{% include 'components/query_string.html' with sort='price_desc' %}"
+             class="sort-btn {% if sorts == 'price_desc' %}active{% endif %}">Price ↓</a>
+          <a href="?{% include 'components/query_string.html' with sort='discount' %}"
+             class="sort-btn {% if sorts == 'discount' %}active{% endif %}">Best Deals</a>
+          <a href="?{% include 'components/query_string.html' with sort='name' %}"
+             class="sort-btn {% if sorts == 'name' %}active{% endif %}">A–Z</a>
+          {% endwith %}
+        </div>
+      </div>
+
+      <!-- Products -->
+      {% if page_obj %}
+        <div class="product-grid">
+          {% for product in page_obj %}
+            {% include 'components/product_card.html' %}
+          {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        <div class="pagination">
+          {% if page_obj.has_previous %}
+            <a href="?{% include 'components/query_string.html' with page=page_obj.previous_page_number %}">←</a>
+          {% endif %}
+
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+              <span class="current">{{ num }}</span>
+            {% elif num >= page_obj.number|add:'-3' and num <= page_obj.number|add:'3' %}
+              <a href="?{% include 'components/query_string.html' with page=num %}">{{ num }}</a>
+            {% endif %}
+          {% endfor %}
+
+          {% if page_obj.has_next %}
+            <a href="?{% include 'components/query_string.html' with page=page_obj.next_page_number %}">→</a>
+          {% endif %}
+        </div>
+
+      {% else %}
+        <div class="empty-state">
+          <div class="empty-state__icon">🔍</div>
+          <div class="empty-state__title">No products found</div>
+          <p>Try adjusting your filters or search terms.</p>
+          <a href="{% url 'product_list' %}" class="btn btn--primary" style="margin-top:20px;">Clear all filters</a>
+        </div>
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+{% endblock %}

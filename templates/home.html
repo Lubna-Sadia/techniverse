@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DealFinder BD — Best Tech Deals in Bangladesh{% endblock %}
+
+{% block content %}
+
+<!-- Hero -->
+<section class="hero">
+  <div class="container">
+    <h1 class="hero__title">Find the Best <em>Tech Deals</em><br>in Bangladesh</h1>
+    <p class="hero__sub">Prices from StarTech, Techland &amp; Ryans — compared in one place.</p>
+    <form class="hero__search" action="{% url 'product_list' %}" method="get">
+      <input type="text" name="q" placeholder="Search for laptops, GPUs, phones..." autocomplete="off" />
+      <button type="submit">Search</button>
+    </form>
+  </div>
+</section>
+
+<!-- Category Pills -->
+<section class="section">
+  <div class="container">
+    <div class="category-pills">
+      <a href="{% url 'product_list' %}" class="category-pill active">All</a>
+      {% for cat in categories %}
+        <a href="{% url 'product_list' %}?category={{ cat.slug }}" class="category-pill">
+          {{ cat.name }}
+        </a>
+      {% endfor %}
+    </div>
+
+    <!-- Top Deals -->
+    {% if top_deals %}
+    <div class="section__header">
+      <h2 class="section__title">🔥 Top <span>Deals</span></h2>
+      <a href="{% url 'product_list' %}?on_sale=1&sort=discount" class="section__link">View all deals →</a>
+    </div>
+    <div class="product-grid">
+      {% for product in top_deals %}
+        {% include 'components/product_card.html' %}
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Recently Added -->
+{% if recent %}
+<section class="section" style="padding-top:0;">
+  <div class="container">
+    <div class="section__header">
+      <h2 class="section__title">🆕 <span>Recently</span> Added</h2>
+      <a href="{% url 'product_list' %}?sort=newest" class="section__link">See more →</a>
+    </div>
+    <div class="product-grid">
+      {% for product in recent %}
+        {% include 'components/product_card.html' %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Retailers -->
+<section class="section" style="padding-top:0;">
+  <div class="container">
+    <div class="section__header">
+      <h2 class="section__title">🛒 Our <span>Sources</span></h2>
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;">
+      {% for retailer in retailers %}
+        <a
+          href="{% url 'product_list' %}?retailer={{ retailer.slug }}"
+          class="btn btn--secondary"
+        >{{ retailer.name }}</a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% endblock %}

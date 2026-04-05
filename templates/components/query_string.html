@@ -1,0 +1,1 @@
+{% for key, value in request.GET.items %}{% if key != 'page' and key != 'sort' %}{{ key }}={{ value }}&{% endif %}{% endfor %}{% if sort %}sort={{ sort }}&{% endif %}{% if page %}page={{ page }}{% endif %}
