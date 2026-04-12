@@ -1,11 +1,12 @@
 /**
- * Compare feature — floating bar with product queue.
+ * Techniverse — Compare feature
+ * Floating compare bar with product queue.
  * Stores selected product IDs in sessionStorage.
  * Max 5 products at once.
  */
 
 const MAX_COMPARE = 5;
-const STORAGE_KEY = 'df_compare_ids';
+const STORAGE_KEY = 'tv_compare_ids';
 
 function getCompareList() {
   try {
@@ -72,7 +73,10 @@ function renderCompareBar() {
   if (compareBtn) {
     const params = ids.map(id => `ids=${id}`).join('&');
     compareBtn.href = `/compare/?${params}`;
-    compareBtn.textContent = `Compare (${ids.length})`;
+    compareBtn.innerHTML = `
+      <svg fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+      Compare (${ids.length})
+    `;
     compareBtn.style.opacity = ids.length >= 2 ? '1' : '0.5';
     compareBtn.style.pointerEvents = ids.length >= 2 ? 'auto' : 'none';
   }
@@ -85,14 +89,19 @@ function updateCardButtons() {
     if (list[id]) {
       btn.classList.add('active');
       btn.textContent = '✓ Added';
+      btn.style.background = 'rgba(56,189,248,0.15)';
+      btn.style.borderColor = 'rgba(56,189,248,0.5)';
+      btn.style.color = '#38bdf8';
     } else {
       btn.classList.remove('active');
       btn.textContent = '+ Compare';
+      btn.style.background = '';
+      btn.style.borderColor = '';
+      btn.style.color = '';
     }
   });
 }
 
-// Init on page load
 document.addEventListener('DOMContentLoaded', () => {
   renderCompareBar();
   updateCardButtons();

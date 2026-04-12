@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static product_tags %}
 
 {% block title %}{{ product.title }} — DealFinder BD{% endblock %}
 
@@ -8,194 +8,342 @@
 {% endblock %}
 
 {% block content %}
-<div class="container" style="padding-top:36px;padding-bottom:60px;">
+<div style="padding-bottom:0;">
 
   <!-- Breadcrumb -->
-  <div style="font-size:0.82rem;color:var(--c-text-muted);margin-bottom:24px;display:flex;gap:8px;align-items:center;">
-    <a href="{% url 'home' %}">Home</a>
-    <span>›</span>
-    <a href="{% url 'product_list' %}">Products</a>
+  <div style="padding:16px 28px 0;display:flex;align-items:center;gap:6px;font-size:0.75rem;color:rgba(148,163,184,0.5);flex-wrap:wrap;">
+    <a href="{% url 'home' %}" style="color:rgba(148,163,184,0.5);">Home</a>
+    <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    <a href="{% url 'product_list' %}" style="color:rgba(148,163,184,0.5);">Products</a>
     {% if product.category %}
-      <span>›</span>
-      <a href="{% url 'product_list' %}?category={{ product.category.slug }}">{{ product.category.name }}</a>
+    <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    <a href="{% url 'product_list' %}?category={{ product.category.slug }}" style="color:rgba(148,163,184,0.5);">{{ product.category.name }}</a>
     {% endif %}
-    <span>›</span>
-    <span style="color:var(--c-text);">{{ product.title|truncatechars:50 }}</span>
+    <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    <span style="color:rgba(200,215,235,0.7);">{{ product.title|truncatechars:50 }}</span>
   </div>
 
-  <!-- Main Detail Layout -->
-  <div class="detail-layout">
+  <!-- ── TOP 2-COL SECTION ── -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:20px 28px 32px;align-items:start;">
 
-    <!-- Image -->
-    <div class="detail-img-wrap">
-      <img
-        src="{{ product.image_url }}"
-        alt="{{ product.title }}"
-        onerror="this.src='{% static 'images/placeholder.svg' %}'"
-      />
+    <!-- LEFT: IMAGE -->
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(59,130,246,0.15);border-radius:16px;width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;">
+        {% if product.image_url %}
+          <img src="{{ product.image_url }}"
+               alt="{{ product.title }}"
+               style="width:100%;height:100%;object-fit:contain;padding:20px;"
+               onerror="this.src='{% static 'images/placeholder.svg' %}'" />
+        {% else %}
+          <img src="{% static 'images/placeholder.svg' %}" alt="No image" style="width:60%;opacity:0.4;" />
+        {% endif %}
+
+        {% if product.discount_percent > 0 %}
+        <div style="position:absolute;top:12px;left:12px;background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;font-size:0.68rem;font-weight:700;padding:4px 11px;border-radius:99px;">
+          -{{ product.discount_percent }}% OFF
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Thumb strip — only shown if multiple images exist -->
+      {% if has_multiple_images %}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;" id="thumbStrip">
+        <div style="width:54px;height:54px;background:rgba(255,255,255,0.04);border:1px solid rgba(56,189,248,0.5);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+          <img src="{{ product.image_url }}" alt="" style="width:100%;height:100%;object-fit:contain;padding:4px;" />
+        </div>
+      </div>
+      {% endif %}
     </div>
 
-    <!-- Info -->
-    <div class="detail-info">
+    <!-- RIGHT: INFO -->
+    <div style="display:flex;flex-direction:column;gap:14px;">
 
-      {% if product.brand %}
-        <div class="detail-brand">{{ product.brand }}</div>
-      {% endif %}
-
-      <h1 class="detail-title">{{ product.title }}</h1>
-
-      <div class="detail-retailer">
-        <span>Available at</span>
-        <span class="badge badge--retailer">{{ product.retailer.name }}</span>
+      <!-- Tags -->
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+        <span style="font-size:0.68rem;font-weight:500;padding:3px 10px;border-radius:6px;display:inline-flex;align-items:center;gap:5px;color:#38bdf8;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.22);">
+          <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+          {{ product.retailer.name }}
+        </span>
         {% if product.category %}
-          <span class="badge badge--new">{{ product.category.name }}</span>
+        <span style="font-size:0.68rem;font-weight:500;padding:3px 10px;border-radius:6px;display:inline-flex;align-items:center;gap:5px;color:rgba(148,163,184,0.75);background:rgba(255,255,255,0.04);border:1px solid rgba(59,130,246,0.15);">
+          {{ product.category.name }}
+        </span>
         {% endif %}
       </div>
 
-      <!-- Pricing -->
-      <div class="detail-pricing">
-        <div class="detail-price-offer">
-          <small>৳</small>{{ product.display_price|floatformat:"0" }}
-          {% if product.discount_percent > 0 %}
-            <span class="badge badge--discount" style="margin-left:8px;font-size:0.85rem;">
-              -{{ product.discount_percent }}% OFF
-            </span>
-          {% endif %}
-        </div>
+      <!-- Brand + Title -->
+      <div>
+        {% if product.brand %}<div style="font-size:0.73rem;color:rgba(148,163,184,0.5);margin-bottom:4px;">{{ product.brand }}</div>{% endif %}
+        <h1 style="font-family:'Space Grotesk',sans-serif;font-size:1.05rem;font-weight:600;line-height:1.35;color:#f0f6fc;">{{ product.title }}</h1>
+      </div>
+
+      <!-- PRICING — dynamic: offer vs no-offer -->
+      <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(59,130,246,0.18);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;">
 
         {% if product.has_offer %}
-          <div class="detail-price-regular">
-            Regular price: <s>৳{{ product.regular_price|floatformat:"0" }}</s>
-            &nbsp;·&nbsp; You save: <span style="color:var(--c-success);">৳{{ product.savings|floatformat:"0" }}</span>
+          <!-- Has offer: show offer price + discount + savings -->
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span style="font-family:'Space Grotesk',sans-serif;font-size:1.6rem;font-weight:700;color:#f0f6fc;">৳{{ product.offer_price|format_price }}</span>
+            <span style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;font-size:0.68rem;font-weight:700;padding:3px 10px;border-radius:99px;">-{{ product.discount_percent }}% OFF</span>
           </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:0.8rem;">
+            <s style="color:rgba(148,163,184,0.4);">৳{{ product.regular_price|format_price }}</s>
+            <span style="color:#22c55e;font-weight:500;">You save ৳{{ product.regular_price|subtract:product.offer_price|format_price }}</span>
+          </div>
+          {% if product.offer_deadline %}
+          <div style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:#f59e0b;background:rgba(245,158,11,0.07);border:1px solid rgba(245,158,11,0.18);padding:6px 12px;border-radius:7px;">
+            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Offer ends {{ product.offer_deadline|date:"N j, Y" }} · Limited time
+          </div>
+          {% endif %}
+
+        {% else %}
+          <!-- No offer: just regular price -->
+          <div style="font-family:'Space Grotesk',sans-serif;font-size:1.6rem;font-weight:700;color:#f0f6fc;">৳{{ product.regular_price|format_price }}</div>
         {% endif %}
 
-        {% if product.offer_deadline %}
-          <div style="font-size:0.82rem;color:var(--c-warning);">
-            ⏳ Offer ends: {{ product.offer_deadline|date:"N j, Y" }}
-          </div>
-        {% endif %}
-
-        <div style="font-size:0.78rem;color:var(--c-text-muted);">
-          Last updated: {{ product.last_scraped_at|date:"N j, Y" }}
+        <!-- Last checked — always shown -->
+        <div style="font-size:0.68rem;color:rgba(148,163,184,0.38);display:flex;align-items:center;gap:4px;">
+          <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+          Price last checked {{ product.last_scraped_at|timesince }} ago · {{ product.retailer.name }}
         </div>
       </div>
 
-      <!-- Actions -->
-      <div class="detail-actions">
-        <a
-          href="{{ product.source_url }}"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="btn btn--buy"
-        >
-          Buy at {{ product.retailer.name }} ↗
+      <!-- ACTION BUTTONS — equal width -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <a href="{{ product.source_url }}"
+           target="_blank"
+           rel="noopener noreferrer"
+           style="background:linear-gradient(135deg,#2563eb,#38bdf8);color:#fff;border:none;padding:11px 16px;border-radius:10px;font-family:'Space Grotesk',sans-serif;font-size:0.82rem;font-weight:600;display:flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;transition:opacity 0.2s;">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          Buy at {{ product.retailer.name }}
         </a>
         <button
-          class="btn btn--compare-add"
           onclick="toggleCompare(event, '{{ product.id }}', '{{ product.title|truncatechars:40 }}')"
           data-product-id="{{ product.id }}"
-        >
+          style="background:transparent;border:1px solid rgba(56,189,248,0.38);color:#38bdf8;padding:11px 16px;border-radius:10px;font-size:0.82rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:all 0.2s;font-family:'Inter',sans-serif;">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
           + Compare
         </button>
       </div>
 
-      <!-- Specs -->
-      {% if product.specs %}
-      <div class="specs-section">
-        <h3>Specifications</h3>
-        <table class="specs-table">
-          {% for key, value in product.specs.items %}
-          <tr>
-            <td>{{ key }}</td>
-            <td>{{ value }}</td>
-          </tr>
+      <!-- KEY SPECS PILLS — only if specs exist -->
+      {% if key_specs %}
+      <div>
+        <div style="font-size:0.68rem;color:rgba(148,163,184,0.42);text-transform:uppercase;letter-spacing:0.7px;margin-bottom:7px;">Key Specs</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          {% for spec in key_specs %}
+          <span style="display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,0.04);border:1px solid rgba(59,130,246,0.15);color:rgba(200,215,235,0.88);padding:5px 12px;border-radius:99px;font-size:0.74rem;">
+            <span style="color:#38bdf8;display:flex;">{% spec_icon spec.icon %}</span>
+            {{ spec.value }}
+          </span>
           {% endfor %}
-        </table>
+        </div>
       </div>
       {% endif %}
 
     </div>
   </div>
 
-  <!-- Price History Chart -->
-  {% if price_history_json != '[]' %}
-  <div class="chart-section" style="margin-top:40px;">
-    <h3>Price History</h3>
-    <canvas id="priceChart"></canvas>
+  <!-- DIVIDER -->
+  <div style="margin:0 28px;height:1px;background:linear-gradient(to right,transparent,rgba(59,130,246,0.25),transparent);"></div>
+
+  <!-- FULL WIDTH TABS -->
+  <div style="padding:28px 28px 0;">
+    <div style="display:flex;gap:0;background:rgba(255,255,255,0.03);border:1px solid rgba(59,130,246,0.14);border-radius:11px;padding:4px;width:fit-content;margin-bottom:22px;">
+      <div id="tabSpecs"
+           onclick="showTab('specs')"
+           style="padding:8px 20px;border-radius:8px;font-size:0.82rem;cursor:pointer;color:#f0f6fc;display:flex;align-items:center;gap:6px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.3);">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M7 9H4M7 12H4M7 15H4M17 9h3M17 12h3M17 15h3M9 7V4M12 7V4M15 7V4M9 17v3M12 17v3M15 17v3"/></svg>
+        Specifications
+      </div>
+      <div id="tabHistory"
+           onclick="showTab('history')"
+           style="padding:8px 20px;border-radius:8px;font-size:0.82rem;cursor:pointer;color:rgba(148,163,184,0.7);display:flex;align-items:center;gap:6px;">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Price History
+      </div>
+    </div>
+
+    <!-- SPECS PANEL -->
+    <div id="panelSpecs">
+      {% if product.specs %}
+      <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(59,130,246,0.12);border-radius:13px;overflow:hidden;">
+        {% for key, value in product.specs.items %}
+        <div style="display:grid;grid-template-columns:220px 1fr;border-bottom:1px solid rgba(59,130,246,0.07);">
+          <div style="padding:10px 20px;font-size:0.79rem;color:rgba(200,215,235,0.78);background:rgba(255,255,255,0.02);border-right:1px solid rgba(59,130,246,0.08);display:flex;align-items:center;">{{ key }}</div>
+          <div style="padding:10px 20px;font-size:0.82rem;color:#f0f6fc;display:flex;align-items:center;">{{ value }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:40px;color:rgba(148,163,184,0.5);font-size:0.85rem;">
+        No detailed specifications available for this product.
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- PRICE HISTORY PANEL -->
+    <div id="panelHistory" style="display:none;">
+      {% if price_stats and price_stats.has_data %}
+      <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(59,130,246,0.14);border-radius:13px;padding:22px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:12px;">
+          <div style="font-family:'Space Grotesk',sans-serif;font-size:0.88rem;font-weight:600;display:flex;align-items:center;gap:7px;">
+            <svg width="15" height="15" fill="none" stroke="#38bdf8" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Price over the last 90 days
+          </div>
+          <div style="display:flex;gap:20px;flex-wrap:wrap;">
+            <div><div style="font-size:0.65rem;color:rgba(148,163,184,0.42);text-transform:uppercase;letter-spacing:0.5px;">Current</div><div style="font-family:'Space Grotesk',sans-serif;font-size:0.92rem;font-weight:600;">৳{{ price_stats.current|format_price }}</div></div>
+            <div><div style="font-size:0.65rem;color:rgba(148,163,184,0.42);text-transform:uppercase;letter-spacing:0.5px;">Lowest</div><div style="font-family:'Space Grotesk',sans-serif;font-size:0.92rem;font-weight:600;color:#22c55e;">৳{{ price_stats.lowest|format_price }}</div></div>
+            <div><div style="font-size:0.65rem;color:rgba(148,163,184,0.42);text-transform:uppercase;letter-spacing:0.5px;">Highest</div><div style="font-family:'Space Grotesk',sans-serif;font-size:0.92rem;font-weight:600;color:#f87171;">৳{{ price_stats.highest|format_price }}</div></div>
+            <div><div style="font-size:0.65rem;color:rgba(148,163,184,0.42);text-transform:uppercase;letter-spacing:0.5px;">90d avg</div><div style="font-family:'Space Grotesk',sans-serif;font-size:0.92rem;font-weight:600;">৳{{ price_stats.average|format_price }}</div></div>
+          </div>
+        </div>
+        <canvas id="priceChart" style="width:100%!important;height:190px!important;"></canvas>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:48px;color:rgba(148,163,184,0.5);">
+        <div style="font-size:2rem;margin-bottom:12px;opacity:0.3;">📈</div>
+        <div style="font-family:'Space Grotesk',sans-serif;font-size:0.9rem;color:rgba(148,163,184,0.6);margin-bottom:6px;">Not enough data yet</div>
+        <div style="font-size:0.8rem;color:rgba(148,163,184,0.4);">Price history builds up over time as we track this product. Check back later!</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div style="margin:32px 28px 0;height:1px;background:linear-gradient(to right,transparent,rgba(59,130,246,0.25),transparent);"></div>
+
+  <!-- SIMILAR PRODUCTS — single row -->
+  {% if similar %}
+  <div style="padding:24px 28px 36px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="font-family:'Space Grotesk',sans-serif;font-size:0.92rem;font-weight:600;display:flex;align-items:center;gap:7px;">
+        <svg width="15" height="15" fill="none" stroke="#38bdf8" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M1 20h22"/></svg>
+        Similar Products
+      </div>
+      {% if product.category %}
+      <a href="{% url 'product_list' %}?category={{ product.category.slug }}"
+         style="font-size:0.76rem;color:#38bdf8;display:flex;align-items:center;gap:4px;text-decoration:none;">
+        See all {{ product.category.name }}
+        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+      {% endif %}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+      {% for p in similar %}
+      <a href="{% url 'product_detail' p.slug %}"
+         style="background:rgba(255,255,255,0.035);border:1px solid rgba(59,130,246,0.15);border-radius:11px;overflow:hidden;text-decoration:none;display:flex;flex-direction:column;transition:transform 0.2s,border-color 0.2s,box-shadow 0.2s;position:relative;"
+         onmouseover="this.style.transform='translateY(-3px)';this.style.borderColor='rgba(56,189,248,0.4)';this.style.boxShadow='0 5px 20px rgba(56,189,248,0.08)'"
+         onmouseout="this.style.transform='';this.style.borderColor='rgba(59,130,246,0.15)';this.style.boxShadow=''">
+        {% if p.discount_percent > 0 %}
+        <div style="position:absolute;top:7px;left:7px;background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;font-size:0.6rem;font-weight:700;padding:2px 7px;border-radius:99px;z-index:1;">-{{ p.discount_percent }}%</div>
+        {% endif %}
+        <div style="background:rgba(255,255,255,0.025);padding:14px;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;border-bottom:1px solid rgba(59,130,246,0.08);">
+          {% if p.image_url %}
+          <img src="{{ p.image_url }}" alt="{{ p.title }}" style="width:100%;height:100%;object-fit:contain;" onerror="this.src='{% static 'images/placeholder.svg' %}'" />
+          {% else %}
+          <img src="{% static 'images/placeholder.svg' %}" alt="" style="width:60%;opacity:0.3;" />
+          {% endif %}
+        </div>
+        <div style="padding:9px 11px;flex:1;display:flex;flex-direction:column;gap:3px;">
+          <div style="font-size:0.6rem;color:#38bdf8;text-transform:uppercase;letter-spacing:0.6px;">{{ p.retailer.name }}</div>
+          <div style="font-size:0.74rem;color:#f0f6fc;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">{{ p.title }}</div>
+          <div style="margin-top:4px;">
+            <div style="font-family:'Space Grotesk',sans-serif;font-size:0.86rem;font-weight:700;color:#f0f6fc;">৳{{ p.display_price|format_price }}</div>
+            {% if p.has_offer %}<div style="font-size:0.63rem;color:rgba(148,163,184,0.38);text-decoration:line-through;">৳{{ p.regular_price|format_price }}</div>{% endif %}
+          </div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
   </div>
   {% endif %}
 
-  <!-- Similar Products -->
-  {% if similar %}
-  <section class="section" style="padding-top:48px;">
-    <div class="section__header">
-      <h2 class="section__title">Similar <span>Products</span></h2>
-      <a href="{% url 'product_list' %}?category={{ product.category.slug }}" class="section__link">
-        See all {{ product.category.name }} →
-      </a>
+  <!-- PAGE END -->
+  <div style="padding:0 28px 24px;border-top:1px solid rgba(59,130,246,0.08);margin-top:0;">
+    <div style="padding-top:16px;font-size:0.72rem;color:rgba(148,163,184,0.3);text-align:center;">
+      © 2026 DealFinder BD · Prices from {{ product.retailer.name }} · Not affiliated with any retailer
     </div>
-    <div class="product-grid">
-      {% for p in similar %}
-        {% with product=p %}
-          {% include 'components/product_card.html' %}
-        {% endwith %}
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
+  </div>
 
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-  const priceHistoryData = {{ price_history_json|safe }};
+function showTab(tab) {
+  const specs = document.getElementById('panelSpecs');
+  const history = document.getElementById('panelHistory');
+  const tabS = document.getElementById('tabSpecs');
+  const tabH = document.getElementById('tabHistory');
 
-  if (priceHistoryData.length > 0) {
-    const ctx = document.getElementById('priceChart').getContext('2d');
-    new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: priceHistoryData.map(d => d.date),
-        datasets: [{
-          label: 'Offer Price (৳)',
-          data: priceHistoryData.map(d => d.price),
-          borderColor: '#8EB69B',
-          backgroundColor: 'rgba(142,182,155,0.08)',
-          borderWidth: 2,
-          pointBackgroundColor: '#8EB69B',
-          pointRadius: 4,
-          tension: 0.3,
-          fill: true,
-        }]
-      },
-      options: {
-        responsive: true,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: ctx => '৳' + ctx.raw.toLocaleString()
-            }
-          }
-        },
-        scales: {
-          x: {
-            ticks: { color: '#8EB69B', font: { size: 11 } },
-            grid: { color: 'rgba(255,255,255,0.04)' }
-          },
-          y: {
-            ticks: {
-              color: '#8EB69B',
-              font: { size: 11 },
-              callback: v => '৳' + v.toLocaleString()
-            },
-            grid: { color: 'rgba(255,255,255,0.04)' }
-          }
-        }
-      }
-    });
+  if (tab === 'specs') {
+    specs.style.display = 'block';
+    history.style.display = 'none';
+    tabS.style.background = 'rgba(56,189,248,0.14)';
+    tabS.style.border = '1px solid rgba(56,189,248,0.3)';
+    tabS.style.color = '#f0f6fc';
+    tabH.style.background = '';
+    tabH.style.border = '';
+    tabH.style.color = 'rgba(148,163,184,0.7)';
+  } else {
+    specs.style.display = 'none';
+    history.style.display = 'block';
+    tabH.style.background = 'rgba(56,189,248,0.14)';
+    tabH.style.border = '1px solid rgba(56,189,248,0.3)';
+    tabH.style.color = '#f0f6fc';
+    tabS.style.background = '';
+    tabS.style.border = '';
+    tabS.style.color = 'rgba(148,163,184,0.7)';
+    buildChart();
   }
+}
+
+const priceData = {{ price_history_json|safe }};
+let chartBuilt = false;
+
+function buildChart() {
+  if (chartBuilt || priceData.length < 2) return;
+  chartBuilt = true;
+  new Chart(document.getElementById('priceChart'), {
+    type: 'line',
+    data: {
+      labels: priceData.map(d => d.date),
+      datasets: [{
+        label: 'Price (৳)',
+        data: priceData.map(d => d.price),
+        borderColor: '#38bdf8',
+        backgroundColor: 'rgba(56,189,248,0.07)',
+        borderWidth: 2.5,
+        pointBackgroundColor: '#38bdf8',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        tension: 0.35,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: { label: c => '৳' + c.raw.toLocaleString() },
+          backgroundColor: 'rgba(8,14,40,0.95)',
+          borderColor: 'rgba(59,130,246,0.3)',
+          borderWidth: 1,
+          titleColor: '#f0f6fc',
+          bodyColor: '#38bdf8',
+          padding: 10,
+        }
+      },
+      scales: {
+        x: { ticks: { color: 'rgba(148,163,184,0.55)', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.03)' }, border: { display: false } },
+        y: { ticks: { color: 'rgba(148,163,184,0.55)', font: { size: 11 }, callback: v => '৳' + (v/1000) + 'k' }, grid: { color: 'rgba(255,255,255,0.04)' }, border: { display: false } }
+      }
+    }
+  });
+}
 </script>
 {% endblock %}

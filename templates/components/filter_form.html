@@ -1,0 +1,72 @@
+<form method="get" action="{% url 'product_list' %}" id="{{ form_id }}">
+  {% if current_filters.q %}
+    <input type="hidden" name="q" value="{{ current_filters.q }}" />
+  {% endif %}
+  <input type="hidden" name="sort" value="{{ current_filters.sort }}" />
+
+  <!-- Category -->
+  <div class="filter-group">
+    <div class="filter-group__label">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Category
+    </div>
+    <select name="category">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat.slug }}" {% if current_filters.category == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <!-- Retailer -->
+  <div class="filter-group">
+    <div class="filter-group__label">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+      Retailer
+    </div>
+    <select name="retailer">
+      <option value="">All Retailers</option>
+      {% for r in retailers %}
+        <option value="{{ r.slug }}" {% if current_filters.retailer == r.slug %}selected{% endif %}>{{ r.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <!-- Price -->
+  <div class="filter-group">
+    <div class="filter-group__label">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+      Price Range (৳ BDT)
+    </div>
+    <div class="price-range">
+      <input type="number" name="min_price" placeholder="Min" value="{{ current_filters.min_price }}" min="0" />
+      <input type="number" name="max_price" placeholder="Max" value="{{ current_filters.max_price }}" min="0" />
+    </div>
+  </div>
+
+  <!-- Brand -->
+  <div class="filter-group">
+    <div class="filter-group__label">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      Brand
+    </div>
+    <select name="brand">
+      <option value="">All Brands</option>
+      {% for b in brands %}
+        <option value="{{ b }}" {% if current_filters.brand == b %}selected{% endif %}>{{ b }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <!-- On Sale -->
+  <div class="filter-group">
+    <div class="filter-group__label">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      Offers
+    </div>
+    <label class="filter-checkbox">
+      <input type="checkbox" name="on_sale" value="1" {% if current_filters.on_sale == '1' %}checked{% endif %} />
+      On Sale Only
+    </label>
+  </div>
+</form>

@@ -1,177 +1,148 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static product_tags %}
 
 {% block title %}
-  {% if current_filters.q %}
-    "{{ current_filters.q }}" — DealFinder BD
-  {% elif current_filters.category %}
-    {{ current_filters.category|title }} Deals — DealFinder BD
-  {% else %}
-    All Products — DealFinder BD
-  {% endif %}
+  {% if current_filters.q %}"{{ current_filters.q }}" — Techniverse
+  {% elif current_filters.category %}{{ current_filters.category|title }} — Techniverse
+  {% else %}All Products — Techniverse{% endif %}
 {% endblock %}
 
 {% block content %}
-<div class="container" style="padding-top:32px;padding-bottom:60px;">
 
-  <div class="products-layout">
+<!-- Drawer overlay -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
 
-    <!-- Sidebar Filters -->
-    <aside class="sidebar">
-      <div class="sidebar__title">Filter</div>
-
-      <form method="get" action="{% url 'product_list' %}" id="filterForm">
-        <!-- Preserve search query -->
-        {% if current_filters.q %}
-          <input type="hidden" name="q" value="{{ current_filters.q }}" />
-        {% endif %}
-        <!-- Preserve sort -->
-        <input type="hidden" name="sort" value="{{ current_filters.sort }}" id="sortInput" />
-
-        <!-- Category -->
-        <div class="filter-group">
-          <div class="filter-group__label">Category</div>
-          <select name="category" onchange="this.form.submit()">
-            <option value="">All Categories</option>
-            {% for cat in categories %}
-              <option value="{{ cat.slug }}" {% if current_filters.category == cat.slug %}selected{% endif %}>
-                {{ cat.name }}
-              </option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <!-- Retailer -->
-        <div class="filter-group">
-          <div class="filter-group__label">Retailer</div>
-          <select name="retailer" onchange="this.form.submit()">
-            <option value="">All Retailers</option>
-            {% for r in retailers %}
-              <option value="{{ r.slug }}" {% if current_filters.retailer == r.slug %}selected{% endif %}>
-                {{ r.name }}
-              </option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <!-- Brand -->
-        <div class="filter-group">
-          <div class="filter-group__label">Brand</div>
-          <select name="brand" onchange="this.form.submit()">
-            <option value="">All Brands</option>
-            {% for b in brands %}
-              <option value="{{ b }}" {% if current_filters.brand == b %}selected{% endif %}>{{ b }}</option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <!-- Price Range -->
-        <div class="filter-group">
-          <div class="filter-group__label">Price (৳ BDT)</div>
-          <div class="price-range">
-            <input
-              type="number"
-              name="min_price"
-              placeholder="Min"
-              value="{{ current_filters.min_price }}"
-              min="0"
-            />
-            <input
-              type="number"
-              name="max_price"
-              placeholder="Max"
-              value="{{ current_filters.max_price }}"
-              min="0"
-            />
-          </div>
-        </div>
-
-        <!-- On Sale -->
-        <div class="filter-group">
-          <label class="filter-checkbox">
-            <input
-              type="checkbox"
-              name="on_sale"
-              value="1"
-              {% if current_filters.on_sale == '1' %}checked{% endif %}
-              onchange="this.form.submit()"
-            />
-            On Sale Only
-          </label>
-        </div>
-
-        <button type="submit" class="btn btn--primary btn--full">Apply Filters</button>
-
-        {% if current_filters.q or current_filters.category or current_filters.retailer or current_filters.brand or current_filters.min_price or current_filters.on_sale %}
-          <a href="{% url 'product_list' %}" class="btn btn--secondary btn--full" style="margin-top:8px;">
-            Clear Filters
-          </a>
-        {% endif %}
-      </form>
-    </aside>
-
-    <!-- Product Area -->
-    <div>
-
-      <!-- Sort Bar -->
-      <div class="sort-bar">
-        <div class="sort-bar__count">
-          <strong>{{ total_count }}</strong> product{% if total_count != 1 %}s{% endif %}
-          {% if current_filters.q %} for "<em>{{ current_filters.q }}</em>"{% endif %}
-        </div>
-        <div class="sort-bar__options">
-          {% with sorts=current_filters.sort %}
-          <a href="?{% include 'components/query_string.html' with sort='newest' %}"
-             class="sort-btn {% if sorts == 'newest' or not sorts %}active{% endif %}">Newest</a>
-          <a href="?{% include 'components/query_string.html' with sort='price_asc' %}"
-             class="sort-btn {% if sorts == 'price_asc' %}active{% endif %}">Price ↑</a>
-          <a href="?{% include 'components/query_string.html' with sort='price_desc' %}"
-             class="sort-btn {% if sorts == 'price_desc' %}active{% endif %}">Price ↓</a>
-          <a href="?{% include 'components/query_string.html' with sort='discount' %}"
-             class="sort-btn {% if sorts == 'discount' %}active{% endif %}">Best Deals</a>
-          <a href="?{% include 'components/query_string.html' with sort='name' %}"
-             class="sort-btn {% if sorts == 'name' %}active{% endif %}">A–Z</a>
-          {% endwith %}
-        </div>
-      </div>
-
-      <!-- Products -->
-      {% if page_obj %}
-        <div class="product-grid">
-          {% for product in page_obj %}
-            {% include 'components/product_card.html' %}
-          {% endfor %}
-        </div>
-
-        <!-- Pagination -->
-        <div class="pagination">
-          {% if page_obj.has_previous %}
-            <a href="?{% include 'components/query_string.html' with page=page_obj.previous_page_number %}">←</a>
-          {% endif %}
-
-          {% for num in page_obj.paginator.page_range %}
-            {% if num == page_obj.number %}
-              <span class="current">{{ num }}</span>
-            {% elif num >= page_obj.number|add:'-3' and num <= page_obj.number|add:'3' %}
-              <a href="?{% include 'components/query_string.html' with page=num %}">{{ num }}</a>
-            {% endif %}
-          {% endfor %}
-
-          {% if page_obj.has_next %}
-            <a href="?{% include 'components/query_string.html' with page=page_obj.next_page_number %}">→</a>
-          {% endif %}
-        </div>
-
-      {% else %}
-        <div class="empty-state">
-          <div class="empty-state__icon">🔍</div>
-          <div class="empty-state__title">No products found</div>
-          <p>Try adjusting your filters or search terms.</p>
-          <a href="{% url 'product_list' %}" class="btn btn--primary" style="margin-top:20px;">Clear all filters</a>
-        </div>
-      {% endif %}
-
+<!-- Filter drawer (mobile) -->
+<div class="drawer" id="filterDrawer">
+  <div class="drawer__header">
+    <div class="drawer__title">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+      Filters
     </div>
+    <button class="drawer__close" onclick="closeDrawer()">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="drawer__body">
+    {% include 'components/filter_form.html' with form_id="drawerFilterForm" %}
+  </div>
+  <div class="drawer__footer">
+    <button class="btn--apply" onclick="document.getElementById('drawerFilterForm').submit()">Apply Filters</button>
+    <a href="{% url 'product_list' %}" class="btn--clear">Clear All</a>
   </div>
 </div>
+
+<!-- Page header -->
+<div class="page-header">
+  <div>
+    <div class="page-title">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+      {% if current_filters.q %}"{{ current_filters.q }}"
+      {% elif current_filters.category %}{{ current_filters.category|title }}
+      {% else %}All Products{% endif %}
+    </div>
+    <div class="result-count"><strong>{{ total_count }}</strong> product{% if total_count != 1 %}s{% endif %} found</div>
+  </div>
+  <button class="filter-toggle-btn" onclick="openDrawer()">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+    Filters
+  </button>
+</div>
+
+<!-- Sort bar — sticky -->
+<div class="sort-bar" style="position:sticky;top:64px;z-index:100;background:rgba(2,8,23,0.92);backdrop-filter:blur(12px);padding-top:10px;padding-bottom:10px;border-bottom:1px solid rgba(59,130,246,0.1);">
+  <span class="sort-bar__label">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M7 12h10M11 18h2"/></svg>
+    Sort:
+  </span>
+  <a href="?{% query_params request sort='newest' page='' %}" class="sort-btn {% if current_filters.sort == 'newest' or not current_filters.sort %}active{% endif %}">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Newest
+  </a>
+  <a href="?{% query_params request sort='price_asc' page='' %}" class="sort-btn {% if current_filters.sort == 'price_asc' %}active{% endif %}">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Price ↑
+  </a>
+  <a href="?{% query_params request sort='price_desc' page='' %}" class="sort-btn {% if current_filters.sort == 'price_desc' %}active{% endif %}">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Price ↓
+  </a>
+  <a href="?{% query_params request sort='discount' page='' %}" class="sort-btn {% if current_filters.sort == 'discount' %}active{% endif %}">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>Best Deals
+  </a>
+  <a href="?{% query_params request sort='name' page='' %}" class="sort-btn {% if current_filters.sort == 'name' %}active{% endif %}">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>A–Z
+  </a>
+</div>
+
+<!-- Main layout -->
+<div class="products-layout">
+
+  <!-- Sidebar (desktop) -->
+  <aside class="sidebar">
+    <div class="sidebar__title">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+      Filters
+    </div>
+    {% include 'components/filter_form.html' with form_id="sidebarFilterForm" %}
+    <button class="btn--apply" onclick="document.getElementById('sidebarFilterForm').submit()">Apply Filters</button>
+    {% if current_filters.q or current_filters.category or current_filters.retailer or current_filters.brand or current_filters.min_price or current_filters.on_sale %}
+    <a href="{% url 'product_list' %}" class="btn--clear">Clear All</a>
+    {% endif %}
+  </aside>
+
+  <!-- Products area -->
+  <div>
+    {% if page_obj %}
+      <div class="product-grid">
+        {% for product in page_obj %}
+          {% include 'components/product_card.html' %}
+        {% endfor %}
+      </div>
+
+      <!-- Pagination -->
+      <div class="pagination">
+        {% if page_obj.has_previous %}
+          <a href="?{% query_params request page=page_obj.previous_page_number %}">
+            <svg fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+          </a>
+        {% endif %}
+        {% for num in page_obj.paginator.page_range %}
+          {% if num == page_obj.number %}
+            <span class="current">{{ num }}</span>
+          {% elif num >= page_obj.number|add:'-3' and num <= page_obj.number|add:'3' %}
+            <a href="?{% query_params request page=num %}">{{ num }}</a>
+          {% endif %}
+        {% endfor %}
+        {% if page_obj.has_next %}
+          <a href="?{% query_params request page=page_obj.next_page_number %}">
+            <svg fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </a>
+        {% endif %}
+      </div>
+
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-state__icon">🔍</div>
+        <div class="empty-state__title">No products found</div>
+        <p style="color:rgba(148,163,184,0.6);margin-top:8px;">Try adjusting your filters or search terms.</p>
+        <a href="{% url 'product_list' %}" class="btn btn--primary" style="margin-top:20px;">Clear all filters</a>
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openDrawer(){
+  document.getElementById('filterDrawer').classList.add('open');
+  document.getElementById('drawerOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeDrawer(){
+  document.getElementById('filterDrawer').classList.remove('open');
+  document.getElementById('drawerOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+</script>
 {% endblock %}

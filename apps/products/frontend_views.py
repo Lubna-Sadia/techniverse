@@ -1,24 +1,31 @@
 """
-Frontend views using Django Templates.
-These power the HTML pages users see.
-Data comes from the DB directly (not via the API) for speed.
+Frontend Views
+==============
+Powers all Django template pages.
 """
 import json
 from django.shortcuts import render, get_object_or_404
 from django.core.paginator import Paginator
 from django.db.models import F, ExpressionWrapper, FloatField, Q
-from django.views.decorators.cache import cache_page
+from django.utils import timezone
+from datetime import timedelta
 
 from .models import Product, Category, Retailer
+from .key_specs import get_key_specs
+
+
+def _base_context():
+    """Shared context injected into every page — footer retailers."""
+    return {
+        'footer_retailers': Retailer.objects.filter(is_active=True),
+    }
 
 
 def home(request):
-    """Homepage: featured deals, recent products, categories."""
-    # Top deals (biggest discounts)
-    top_deals = Product.objects.select_related('retailer', 'category').filter(
-        is_available=True,
-        regular_price__gt=0,
-        offer_price__gt=0,
+    base_qs = Product.objects.select_related('retailer', 'category').filter(is_available=True)
+
+    top_deals = base_qs.filter(
+        regular_price__gt=0, offer_price__gt=0,
     ).annotate(
         discount_val=ExpressionWrapper(
             (F('regular_price') - F('offer_price')) * 100.0 / F('regular_price'),
@@ -26,41 +33,52 @@ def home(request):
         )
     ).filter(discount_val__gte=5).order_by('-discount_val')[:12]
 
-    # Recently added
-    recent = Product.objects.select_related('retailer', 'category').filter(
-        is_available=True
-    ).order_by('-last_scraped_at')[:12]
+    recent = base_qs.order_by('-last_scraped_at')[:12]
+
+    budget = base_qs.filter(
+        offer_price__lte=50000, offer_price__gt=0,
+    ).annotate(
+        discount_val=ExpressionWrapper(
+            (F('regular_price') - F('offer_price')) * 100.0 / F('regular_price'),
+            output_field=FloatField()
+        )
+    ).filter(discount_val__gte=3).order_by('-discount_val')[:12]
 
     categories = Category.objects.all()
     retailers = Retailer.objects.filter(is_active=True)
+    product_count = Product.objects.filter(is_available=True).count()
+    category_count = Category.objects.count()
 
-    return render(request, 'home.html', {
+    ctx = _base_context()
+    ctx.update({
         'top_deals': top_deals,
         'recent': recent,
+        'budget': budget,
         'categories': categories,
         'retailers': retailers,
+        'product_count': product_count,
+        'category_count': category_count,
     })
+    return render(request, 'home.html', ctx)
 
 
 def product_list(request):
-    """Product listing page with search, filter, and sort."""
     qs = Product.objects.select_related('retailer', 'category').filter(is_available=True)
 
-    # Search
     q = request.GET.get('q', '').strip()
     if q:
-        qs = qs.filter(
-            Q(title__icontains=q) |
-            Q(brand__icontains=q)
-        )
+        qs = qs.filter(Q(title__icontains=q) | Q(brand__icontains=q))
 
-    # Filters
     category_slug = request.GET.get('category', '')
     retailer_slug = request.GET.get('retailer', '')
     brand = request.GET.get('brand', '')
-    min_price = request.GET.get('min_price', '')
-    max_price = request.GET.get('max_price', '')
     on_sale = request.GET.get('on_sale', '')
+
+    try:
+        min_price = int(request.GET.get('min_price', '')) if request.GET.get('min_price') else None
+        max_price = int(request.GET.get('max_price', '')) if request.GET.get('max_price') else None
+    except (ValueError, TypeError):
+        min_price = max_price = None
 
     if category_slug:
         qs = qs.filter(category__slug=category_slug)
@@ -69,123 +87,192 @@ def product_list(request):
     if brand:
         qs = qs.filter(brand__iexact=brand)
     if min_price:
-        qs = qs.filter(offer_price__gte=int(min_price))
+        qs = qs.filter(offer_price__gte=min_price)
     if max_price:
-        qs = qs.filter(offer_price__lte=int(max_price))
+        qs = qs.filter(offer_price__lte=max_price)
     if on_sale == '1':
         qs = qs.filter(offer_price__lt=F('regular_price'))
 
-    # Sort
-    sort = request.GET.get('sort', '-last_scraped_at')
-    allowed_sorts = {
-        'price_asc': 'offer_price',
-        'price_desc': '-offer_price',
-        'newest': '-last_scraped_at',
-        'discount': '-discount_val',
-        'name': 'title',
-    }
-    if sort == 'discount':
-        qs = qs.annotate(
+    sort = request.GET.get('sort', 'newest')
+    if sort == 'price_asc':
+        qs = qs.order_by('offer_price')
+    elif sort == 'price_desc':
+        qs = qs.order_by('-offer_price')
+    elif sort == 'discount':
+        qs = qs.filter(regular_price__gt=0).annotate(
             discount_val=ExpressionWrapper(
                 (F('regular_price') - F('offer_price')) * 100.0 / F('regular_price'),
                 output_field=FloatField()
             )
         ).order_by('-discount_val')
+    elif sort == 'name':
+        qs = qs.order_by('title')
     else:
-        order_by = allowed_sorts.get(sort, '-last_scraped_at')
-        qs = qs.order_by(order_by)
+        qs = qs.order_by('-last_scraped_at')
 
-    # Pagination
+    total_count = qs.count()
     paginator = Paginator(qs, 24)
-    page_number = request.GET.get('page', 1)
-    page_obj = paginator.get_page(page_number)
+    page_obj = paginator.get_page(request.GET.get('page', 1))
 
     categories = Category.objects.all()
     retailers = Retailer.objects.filter(is_active=True)
-
-    # Unique brands for filter dropdown
     brands = (
         Product.objects.filter(is_available=True)
         .values_list('brand', flat=True)
-        .distinct()
-        .exclude(brand='')
-        .order_by('brand')
+        .distinct().exclude(brand='').order_by('brand')
     )
 
-    return render(request, 'products/list.html', {
+    ctx = _base_context()
+    ctx.update({
         'page_obj': page_obj,
         'categories': categories,
         'retailers': retailers,
         'brands': brands,
+        'total_count': total_count,
         'current_filters': {
             'q': q,
             'category': category_slug,
             'retailer': retailer_slug,
             'brand': brand,
-            'min_price': min_price,
-            'max_price': max_price,
+            'min_price': min_price or '',
+            'max_price': max_price or '',
             'on_sale': on_sale,
             'sort': sort,
         },
-        'total_count': qs.count(),
     })
+    return render(request, 'products/list.html', ctx)
 
 
 def product_detail(request, slug):
-    """Product detail page with specs and price history chart."""
     product = get_object_or_404(
-        Product.objects.select_related('retailer', 'category').prefetch_related('price_history'),
-        slug=slug,
-        is_available=True
+        Product.objects.select_related('retailer', 'category'),
+        slug=slug, is_available=True
     )
 
-    # Price history for chart (last 30 records)
-    price_history = list(
-        product.price_history.order_by('scraped_at')[:30].values(
-            'offer_price', 'scraped_at'
-        )
+    key_specs = get_key_specs(product)
+
+    cutoff = timezone.now() - timedelta(days=90)
+    price_history_qs = (
+        product.price_history
+        .filter(scraped_at__gte=cutoff)
+        .order_by('scraped_at')
+        .values('offer_price', 'regular_price', 'scraped_at')
     )
-    # Serialize dates for JS
+    price_history_list = list(price_history_qs)
+
     price_history_json = json.dumps([
         {
-            'price': entry['offer_price'],
-            'date': entry['scraped_at'].strftime('%Y-%m-%d'),
+            'price': entry['offer_price'] if entry['offer_price'] > 0 else entry['regular_price'],
+            'date': entry['scraped_at'].strftime('%b %d'),
         }
-        for entry in price_history
+        for entry in price_history_list
     ])
 
-    # Similar products (same category, different products)
-    similar = Product.objects.select_related('retailer').filter(
-        category=product.category,
-        is_available=True
-    ).exclude(id=product.id)[:6]
+    prices = [
+        e['offer_price'] if e['offer_price'] > 0 else e['regular_price']
+        for e in price_history_list
+        if (e['offer_price'] > 0 or e['regular_price'] > 0)
+    ]
 
-    return render(request, 'products/detail.html', {
+    price_stats = None
+    if prices:
+        price_stats = {
+            'current': prices[-1],
+            'lowest': min(prices),
+            'highest': max(prices),
+            'average': round(sum(prices) / len(prices)),
+            'has_data': len(prices) > 1,
+        }
+
+    similar = []
+    if product.category:
+        display_price = product.offer_price if product.offer_price > 0 else product.regular_price
+        candidates = list(
+            Product.objects.select_related('retailer')
+            .filter(category=product.category, is_available=True)
+            .exclude(id=product.id)[:20]
+        )
+        similar = sorted(
+            candidates,
+            key=lambda p: abs((p.offer_price if p.offer_price > 0 else p.regular_price) - display_price)
+        )[:4]
+
+    has_multiple_images = False
+
+    ctx = _base_context()
+    ctx.update({
         'product': product,
+        'key_specs': key_specs,
         'price_history_json': price_history_json,
+        'price_stats': price_stats,
         'similar': similar,
+        'has_multiple_images': has_multiple_images,
     })
+    return render(request, 'products/detail.html', ctx)
 
 
 def compare_view(request):
-    """Side-by-side product comparison page."""
     ids = request.GET.getlist('ids')
     products = []
+    all_spec_keys = []
+    pricing_rows = []
+    general_fields = [
+        ('brand', 'Brand'),
+        ('category', 'Category'),
+        ('retailer', 'Retailer'),
+    ]
+
     if ids:
         products = list(
-            Product.objects.select_related('retailer', 'category').filter(
-                id__in=ids[:5], is_available=True
-            )
+            Product.objects.select_related('retailer', 'category')
+            .filter(id__in=ids[:5], is_available=True)
         )
 
-    # Collect all spec keys across all products for the comparison table
-    all_spec_keys = []
-    for p in products:
-        for key in p.specs.keys():
-            if key not in all_spec_keys:
-                all_spec_keys.append(key)
+        # Build pricing rows dynamically
+        pricing_rows = [
+            ('Offer Price', [
+                ('৳' + _fmt(p.offer_price)) if p.has_offer else '—'
+                for p in products
+            ]),
+            ('Regular Price', [
+                '৳' + _fmt(p.regular_price) for p in products
+            ]),
+            ('Discount', [
+                f'-{p.discount_percent}% OFF' if p.discount_percent > 0 else '—'
+                for p in products
+            ]),
+        ]
 
-    return render(request, 'products/compare.html', {
+        # Collect all unique spec keys
+        seen = set()
+        for p in products:
+            for key in p.specs.keys():
+                if key not in seen:
+                    all_spec_keys.append(key)
+                    seen.add(key)
+
+    ctx = _base_context()
+    ctx.update({
         'products': products,
         'all_spec_keys': all_spec_keys,
+        'pricing_rows': pricing_rows,
+        'general_fields': general_fields,
     })
+    return render(request, 'products/compare.html', ctx)
+
+
+def _fmt(value):
+    """Format price integer with commas."""
+    try:
+        value = int(value)
+        s = str(value)
+        if len(s) <= 3:
+            return s
+        result = s[-3:]
+        s = s[:-3]
+        while s:
+            result = s[-2:] + ',' + result
+            s = s[:-2]
+        return result.lstrip(',')
+    except (ValueError, TypeError):
+        return str(value)

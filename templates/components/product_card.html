@@ -1,10 +1,8 @@
-{% load static %}
+{% load static product_tags %}
 <a href="{% url 'product_detail' product.slug %}" class="product-card">
 
   {% if product.discount_percent > 0 %}
-    <span class="badge badge--discount" style="position:absolute;top:10px;left:10px;z-index:1;">
-      -{{ product.discount_percent }}%
-    </span>
+  <div class="product-card__disc">-{{ product.discount_percent }}% OFF</div>
   {% endif %}
 
   <button
@@ -23,7 +21,7 @@
         onerror="this.src='{% static 'images/placeholder.svg' %}'"
       />
     {% else %}
-      <img src="{% static 'images/placeholder.svg' %}" alt="No image" />
+      <img src="{% static 'images/placeholder.svg' %}" alt="No image" style="opacity:0.3;" />
     {% endif %}
   </div>
 
@@ -31,19 +29,19 @@
     <div class="product-card__retailer">{{ product.retailer.name }}</div>
     <div class="product-card__title">{{ product.title }}</div>
     {% if product.brand %}
-      <div class="product-card__brand">{{ product.brand }}</div>
+    <div class="product-card__brand">{{ product.brand }}</div>
     {% endif %}
   </div>
 
   <div class="product-card__footer">
-    <div class="product-card__price">
-      <span class="product-card__price-offer">৳{{ product.display_price|floatformat:"0" }}</span>
+    <div>
+      <div class="product-card__price-offer">৳{{ product.display_price|format_price }}</div>
       {% if product.has_offer %}
-        <span class="product-card__price-regular">৳{{ product.regular_price|floatformat:"0" }}</span>
+      <div class="product-card__price-regular">৳{{ product.regular_price|format_price }}</div>
       {% endif %}
     </div>
     {% if product.category %}
-      <span class="badge badge--retailer">{{ product.category.name }}</span>
+    <span class="product-card__tag">{{ product.category.name }}</span>
     {% endif %}
   </div>
 
