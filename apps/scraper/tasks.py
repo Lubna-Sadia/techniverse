@@ -1,47 +1,29 @@
 """
 Celery Tasks
 ============
-Defines periodic scraping tasks that Celery Beat will schedule.
-
-To set up the schedule, run this once after migrations:
-    python manage.py setup_scraper_schedule
-
-Or add it to your post-deploy script.
+Periodic scraping and maintenance tasks.
 """
 import logging
 from celery import shared_task
 from django.utils import timezone
+from datetime import timedelta
 
-from apps.products.models import Retailer, ScrapeLog
+from apps.products.models import Retailer, ScrapeLog, PriceHistory
 from .pipeline import run_pipeline
 from .startech import StarTechScraper
-from .techland import TechlandScraper
-from .ryans import RyansScraper
 
 logger = logging.getLogger(__name__)
 
-# Maps retailer slug → (scraper class, retailer defaults)
 SCRAPER_REGISTRY = {
     'startech': (StarTechScraper, {
         'name': 'StarTech',
         'base_url': 'https://www.startech.com.bd/',
     }),
-    'techland': (TechlandScraper, {
-        'name': 'Techland',
-        'base_url': 'https://www.techlandbd.com/',
-    }),
-    'ryans': (RyansScraper, {
-        'name': 'Ryans',
-        'base_url': 'https://www.ryanscomputers.com/',
-    }),
 }
 
 
 def _get_or_create_retailer(slug: str, defaults: dict) -> Retailer:
-    retailer, created = Retailer.objects.get_or_create(
-        slug=slug,
-        defaults=defaults
-    )
+    retailer, created = Retailer.objects.get_or_create(slug=slug, defaults=defaults)
     if created:
         logger.info(f"Created retailer: {retailer.name}")
     return retailer
@@ -49,10 +31,7 @@ def _get_or_create_retailer(slug: str, defaults: dict) -> Retailer:
 
 @shared_task(bind=True, max_retries=2, default_retry_delay=300)
 def scrape_retailer(self, retailer_slug: str):
-    """
-    Celery task: scrape a single retailer and push to DB via pipeline.
-    Retries up to 2 times on failure with a 5-minute delay.
-    """
+    """Scrape a single retailer and push to DB via pipeline."""
     if retailer_slug not in SCRAPER_REGISTRY:
         logger.error(f"Unknown retailer slug: {retailer_slug!r}")
         return
@@ -64,7 +43,6 @@ def scrape_retailer(self, retailer_slug: str):
         logger.info(f"Retailer {retailer.name} is inactive, skipping.")
         return
 
-    # Start a scrape log
     scrape_log = ScrapeLog.objects.create(
         retailer=retailer,
         status='running',
@@ -75,7 +53,6 @@ def scrape_retailer(self, retailer_slug: str):
         logger.info(f"Starting scrape for {retailer.name}")
         scraper = ScraperClass()
         raw_products = scraper.scrape_all()
-
         summary = run_pipeline(retailer, raw_products, scrape_log)
         logger.info(f"Scrape complete for {retailer.name}: {summary}")
         return summary
@@ -86,18 +63,30 @@ def scrape_retailer(self, retailer_slug: str):
         scrape_log.finished_at = timezone.now()
         scrape_log.save()
         logger.error(f"Scrape failed for {retailer.name}: {exc}", exc_info=True)
-
-        # Retry
         raise self.retry(exc=exc)
 
 
 @shared_task
 def scrape_all_retailers():
-    """
-    Master task: triggers scraping for all active retailers.
-    This is what Celery Beat calls on the schedule.
-    """
+    """Master task: triggers scraping for all active retailers."""
     logger.info("Starting scheduled scrape for all retailers")
     for slug in SCRAPER_REGISTRY:
         scrape_retailer.delay(slug)
     logger.info(f"Queued scrape tasks for: {list(SCRAPER_REGISTRY.keys())}")
+
+
+@shared_task
+def cleanup_old_price_history():
+    """
+    Deletes PriceHistory records older than 90 days.
+    Keeps the database lean — we only show 90 days in the chart anyway.
+    """
+    cutoff = timezone.now() - timedelta(days=90)
+    deleted_count, _ = PriceHistory.objects.filter(scraped_at__lt=cutoff).delete()
+
+    if deleted_count:
+        logger.info(f"Price history cleanup: deleted {deleted_count} records older than 90 days")
+    else:
+        logger.info("Price history cleanup: nothing to delete")
+
+    return deleted_count
