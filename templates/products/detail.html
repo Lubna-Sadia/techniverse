@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static product_tags %}
 
-{% block title %}{{ product.title }} — DealFinder BD{% endblock %}
+{% block title %}{{ product.title }} — Techniverse {% endblock %}
 
 {% block extra_head %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -24,7 +24,7 @@
   </div>
 
   <!-- ── TOP 2-COL SECTION ── -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:20px 28px 32px;align-items:start;">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:16px 50px 12px;align-items:start;">
 
     <!-- LEFT: IMAGE -->
     <div style="display:flex;flex-direction:column;gap:10px;">
@@ -32,7 +32,7 @@
         {% if product.image_url %}
           <img src="{{ product.image_url }}"
                alt="{{ product.title }}"
-               style="width:100%;height:100%;object-fit:contain;padding:20px;"
+               style="width:100%;height:100%;object-fit:contain;padding:30px;"
                onerror="this.src='{% static 'images/placeholder.svg' %}'" />
         {% else %}
           <img src="{% static 'images/placeholder.svg' %}" alt="No image" style="width:60%;opacity:0.4;" />
