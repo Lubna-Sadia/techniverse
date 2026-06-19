@@ -14,7 +14,9 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # - postgres_data:/var/lib/postgresql/data
+      # Redirected to your E: drive folder
+      - E:\project3100final\techniverse_db_data:/var/lib/postgresql/data
 
   # Redis (used for caching AND Celery broker)
   redis:
@@ -24,8 +26,11 @@ services:
     ports:
       - "6379:6379"
     volumes:
-      - redis_data:/data
+      # - redis_data:/data  
+      # Redirected to your E: drive folder
+      - E:\project3100final\techniverse_redis_data:/data
 
-volumes:
-  postgres_data:
-  redis_data:
+# Named volumes are removed below because we are explicitly using your E drive paths now
+# volumes:
+#   postgres_data:
+#   redis_data:
