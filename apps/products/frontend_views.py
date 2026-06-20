@@ -21,11 +21,24 @@ def _base_context():
     }
 
 
+def _effective_price(offer_price, regular_price):
+    """
+    Returns the price to use for display/sorting purposes.
+    Null-safe: treats None as "no value" instead of crashing on comparison.
+    Returns None if neither price is set.
+    """
+    if offer_price is not None and offer_price > 0:
+        return offer_price
+    if regular_price is not None and regular_price > 0:
+        return regular_price
+    return None
+
+
 def home(request):
     base_qs = Product.objects.select_related('retailer', 'category').filter(is_available=True)
 
     top_deals = base_qs.filter(
-        regular_price__gt=0, offer_price__gt=0,
+        price_available=True, regular_price__gt=0, offer_price__gt=0,
     ).annotate(
         discount_val=ExpressionWrapper(
             (F('regular_price') - F('offer_price')) * 100.0 / F('regular_price'),
@@ -36,7 +49,7 @@ def home(request):
     recent = base_qs.order_by('-last_scraped_at')[:12]
 
     budget = base_qs.filter(
-        offer_price__lte=50000, offer_price__gt=0,
+        price_available=True, offer_price__lte=50000, offer_price__gt=0,
     ).annotate(
         discount_val=ExpressionWrapper(
             (F('regular_price') - F('offer_price')) * 100.0 / F('regular_price'),
@@ -87,19 +100,19 @@ def product_list(request):
     if brand:
         qs = qs.filter(brand__iexact=brand)
     if min_price:
-        qs = qs.filter(offer_price__gte=min_price)
+        qs = qs.filter(price_available=True, offer_price__gte=min_price)
     if max_price:
-        qs = qs.filter(offer_price__lte=max_price)
+        qs = qs.filter(price_available=True, offer_price__lte=max_price)
     if on_sale == '1':
-        qs = qs.filter(offer_price__lt=F('regular_price'))
+        qs = qs.filter(price_available=True, offer_price__lt=F('regular_price'))
 
     sort = request.GET.get('sort', 'newest')
     if sort == 'price_asc':
-        qs = qs.order_by('offer_price')
+        qs = qs.order_by(F('offer_price').asc(nulls_last=True))
     elif sort == 'price_desc':
-        qs = qs.order_by('-offer_price')
+        qs = qs.order_by(F('offer_price').desc(nulls_last=True))
     elif sort == 'discount':
-        qs = qs.filter(regular_price__gt=0).annotate(
+        qs = qs.filter(price_available=True, regular_price__gt=0).annotate(
             discount_val=ExpressionWrapper(
                 (F('regular_price') - F('offer_price')) * 100.0 / F('regular_price'),
                 output_field=FloatField()
@@ -151,6 +164,7 @@ def product_detail(request, slug):
 
     key_specs = get_key_specs(product)
 
+    # ── Price history — last 90 days only ──────────────────────────────
     cutoff = timezone.now() - timedelta(days=90)
     price_history_qs = (
         product.price_history
@@ -160,19 +174,21 @@ def product_detail(request, slug):
     )
     price_history_list = list(price_history_qs)
 
+    # Null-safe: skip any history rows that somehow have no usable price
     price_history_json = json.dumps([
         {
-            'price': entry['offer_price'] if entry['offer_price'] > 0 else entry['regular_price'],
+            'price': _effective_price(entry['offer_price'], entry['regular_price']),
             'date': entry['scraped_at'].strftime('%b %d'),
         }
         for entry in price_history_list
+        if _effective_price(entry['offer_price'], entry['regular_price']) is not None
     ])
 
     prices = [
-        e['offer_price'] if e['offer_price'] > 0 else e['regular_price']
+        _effective_price(e['offer_price'], e['regular_price'])
         for e in price_history_list
-        if (e['offer_price'] > 0 or e['regular_price'] > 0)
     ]
+    prices = [p for p in prices if p is not None]
 
     price_stats = None
     if prices:
@@ -184,18 +200,35 @@ def product_detail(request, slug):
             'has_data': len(prices) > 1,
         }
 
+    # ── Similar products — null-safe price comparison ──────────────────
     similar = []
     if product.category:
-        display_price = product.offer_price if product.offer_price > 0 else product.regular_price
+        display_price = _effective_price(product.offer_price, product.regular_price)
+
         candidates = list(
             Product.objects.select_related('retailer')
             .filter(category=product.category, is_available=True)
             .exclude(id=product.id)[:20]
         )
-        similar = sorted(
-            candidates,
-            key=lambda p: abs((p.offer_price if p.offer_price > 0 else p.regular_price) - display_price)
-        )[:4]
+
+        if display_price is not None:
+            # Only compare against candidates that also have a real price.
+            # Products with no price are pushed to the end rather than
+            # crashing the sort.
+            def sort_key(p):
+                p_price = _effective_price(p.offer_price, p.regular_price)
+                if p_price is None:
+                    return float('inf')
+                return abs(p_price - display_price)
+
+            similar = sorted(candidates, key=sort_key)[:4]
+        else:
+            # Current product has no price either — just show recent items
+            # from the same category, priced ones first.
+            similar = sorted(
+                candidates,
+                key=lambda p: _effective_price(p.offer_price, p.regular_price) is None
+            )[:4]
 
     has_multiple_images = False
 
@@ -228,22 +261,21 @@ def compare_view(request):
             .filter(id__in=ids[:5], is_available=True)
         )
 
-        # Build pricing rows dynamically
         pricing_rows = [
             ('Offer Price', [
-                ('৳' + _fmt(p.offer_price)) if p.has_offer else '—'
+                ('৳' + _fmt(p.offer_price)) if (p.price_available and p.has_offer) else '—'
                 for p in products
             ]),
             ('Regular Price', [
-                '৳' + _fmt(p.regular_price) for p in products
+                ('৳' + _fmt(p.regular_price)) if p.price_available else '—'
+                for p in products
             ]),
             ('Discount', [
-                f'-{p.discount_percent}% OFF' if p.discount_percent > 0 else '—'
+                f'-{p.discount_percent}% OFF' if (p.price_available and p.discount_percent > 0) else '—'
                 for p in products
             ]),
         ]
 
-        # Collect all unique spec keys
         seen = set()
         for p in products:
             for key in p.specs.keys():
@@ -262,7 +294,9 @@ def compare_view(request):
 
 
 def _fmt(value):
-    """Format price integer with commas."""
+    """Format price integer with commas. Null-safe."""
+    if value is None:
+        return '—'
     try:
         value = int(value)
         s = str(value)
