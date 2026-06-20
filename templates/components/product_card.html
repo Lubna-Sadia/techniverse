@@ -35,9 +35,13 @@
 
   <div class="product-card__footer">
     <div>
+      {% if product.price_available %}
       <div class="product-card__price-offer">৳{{ product.display_price|format_price }}</div>
       {% if product.has_offer %}
       <div class="product-card__price-regular">৳{{ product.regular_price|format_price }}</div>
+      {% endif %}
+      {% else %}
+      <div class="product-card__price-offer" style="color:rgba(148,163,184,0.5);font-size:0.85rem;">Unavailable</div>
       {% endif %}
     </div>
     {% if product.category %}
