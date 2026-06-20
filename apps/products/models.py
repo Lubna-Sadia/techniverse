@@ -80,9 +80,21 @@ class Product(models.Model):
     source_url = models.URLField(max_length=1000)           # link to actual retailer page
     image_url = models.URLField(max_length=1000, blank=True, default='')
 
+    # Availability
+    is_available = models.BooleanField(default=True)
+    availability_note = models.CharField(
+        max_length=200,
+        blank=True,
+        default='',
+        help_text="e.g. 'Out of Stock', 'Call for Price' — shown instead of price"
+    )
+
     # Pricing (stored in BDT paisa to avoid float issues — divide by 100 to display)
-    regular_price = models.PositiveIntegerField(default=0, help_text="Price in BDT (whole taka)")
-    offer_price = models.PositiveIntegerField(default=0, help_text="Offer/sale price in BDT")
+        # regular_price = models.PositiveIntegerField(default=0, help_text="Price in BDT (whole taka)")
+        # offer_price = models.PositiveIntegerField(default=0, help_text="Offer/sale price in BDT")
+    regular_price = models.IntegerField(null=True, blank=True)
+    offer_price = models.IntegerField(null=True, blank=True)
+    price_available = models.BooleanField(default=True)   # was a real number parsed?
 
     # Offer deadline (StarTech has countdowns)
     offer_deadline = models.DateTimeField(null=True, blank=True)
@@ -93,9 +105,6 @@ class Product(models.Model):
 
     # Raw category string from scraper (before mapping to Category)
     raw_category = models.CharField(max_length=200, blank=True, default='')
-
-    # Availability
-    is_available = models.BooleanField(default=True)
 
     # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
@@ -129,12 +138,16 @@ class Product(models.Model):
     @property
     def discount_percent(self):
         """How much % off is the offer price vs regular price."""
+        if not self.has_offer or not self.regular_price:
+            return 0
         if self.regular_price and self.offer_price and self.regular_price > self.offer_price:
             return round((1 - self.offer_price / self.regular_price) * 100)
         return 0
 
     @property
     def has_offer(self):
+        if not self.price_available or self.regular_price is None or self.offer_price is None:
+            return False
         return self.offer_price < self.regular_price
 
     @property
@@ -147,8 +160,9 @@ class Product(models.Model):
     @property
     def display_price(self):
         """The price to show users — offer price if on sale, else regular."""
-        return self.offer_price if self.offer_price > 0 else self.regular_price
-
+        if not self.price_available or self.offer_price is None:
+            return None
+        return self.offer_price
 
 class PriceHistory(models.Model):
     """
@@ -157,8 +171,9 @@ class PriceHistory(models.Model):
     This powers price history charts.
     """
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='price_history')
-    regular_price = models.PositiveIntegerField()
-    offer_price = models.PositiveIntegerField()
+    regular_price = models.IntegerField(null=True, blank=True)
+    offer_price = models.IntegerField(null=True, blank=True)
+    price_available = models.BooleanField(default=True)
     scraped_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
