@@ -49,6 +49,12 @@ CATEGORY_MAP = {
     'gaming':               'gaming',
 }
 
+# Special status strings from retailers — not actual prices
+PRICE_STATUS_STRINGS = {
+    'out of stock', 'call for price', 'call for pricing',
+    'upcoming', 'pre-order', 'preorder', 'contact for price',
+    'n/a', 'tba', 'coming soon', 'unavailable',
+}
 
 def clean_price(price_str: str) -> int:
     """
@@ -60,15 +66,32 @@ def clean_price(price_str: str) -> int:
         "৳ 1,320"  → 1320
         ""          → 0
     """
+    """Returns None if price is non-numeric or a known status string — never 0."""
     if not price_str:
-        return 0
+        return None
+    cleaned_lower = str(price_str).lower().strip()
+    # Check for non-numeric retailer status strings
+    for status in PRICE_STATUS_STRINGS:
+        if status in cleaned_lower:
+            return None
     cleaned = re.sub(r'[৳,\s]', '', str(price_str))
     try:
-        return int(float(cleaned))
+        value = int(float(cleaned))
+        return value if value > 0 else None
     except (ValueError, TypeError):
         logger.warning(f"Could not parse price: {price_str!r}")
-        return 0
-
+        return None
+        
+# def clean_price(price_str: str) -> int:
+    
+#     if not price_str:
+#         return 0
+#     cleaned = re.sub(r'[৳,\s]', '', str(price_str))
+#     try:
+#         return int(float(cleaned))
+#     except (ValueError, TypeError):
+#         logger.warning(f"Could not parse price: {price_str!r}")
+#         return 0
 
 def normalize_specs(specs) -> dict:
     """
@@ -139,7 +162,6 @@ def get_or_create_category(raw_category: str) -> Optional[Category]:
         logger.info(f"Created new category: {name} ({canonical_slug})")
     return category
 
-
 def upsert_product(retailer: Retailer, raw: dict) -> Tuple[Optional[Product], bool, bool]:
     """
     Insert or update a single product from a raw scraped dict.
@@ -153,12 +175,21 @@ def upsert_product(retailer: Retailer, raw: dict) -> Tuple[Optional[Product], bo
     regular_price = clean_price(raw.get('Regular Price', ''))
     offer_price = clean_price(raw.get('Offer Price', ''))
 
-    if offer_price == 0:
-        offer_price = regular_price
+    # price_available is True only if we got at least one real number
+    price_available = regular_price is not None or offer_price is not None
+
+    # If only one of the two parsed, fall back sensibly
+    if price_available:
+        if regular_price is None:
+            regular_price = offer_price
+        if offer_price is None:
+            offer_price = regular_price
 
     specs = normalize_specs(raw.get('Specs', {}))
     category = get_or_create_category(raw.get('Category', ''))
     offer_deadline = parse_offer_deadline(raw.get('Offer Deadline', ''))
+
+    raw_status = str(raw.get('Regular Price', '') or raw.get('Offer Price', '')).strip()
 
     try:
         product = Product.objects.get(retailer=retailer, source_url=source_url)
@@ -168,7 +199,7 @@ def upsert_product(retailer: Retailer, raw: dict) -> Tuple[Optional[Product], bo
         created = True
 
     price_changed = (
-        not created and
+        not created and price_available and
         (product.regular_price != regular_price or product.offer_price != offer_price)
     )
 
@@ -177,16 +208,30 @@ def upsert_product(retailer: Retailer, raw: dict) -> Tuple[Optional[Product], bo
     product.image_url = raw.get('Image URL', '').strip()
     product.regular_price = regular_price
     product.offer_price = offer_price
+    product.price_available = price_available
     product.specs = specs
     product.category = category
     product.raw_category = raw.get('Category', '')
     product.offer_deadline = offer_deadline
-    product.is_available = True
-    product.last_scraped_at = timezone.now()
 
+    # Stock status: separate from price availability.
+    # If retailer explicitly said "Out of Stock", mark unavailable.
+    # If price just wasn't parseable but no stock signal, keep is_available True
+    # so it still shows in listings, just with "Unavailable" pricing.
+    out_of_stock_signal = 'out of stock' in raw_status.lower() or 'unavailable' in raw_status.lower()
+    product.is_available = not out_of_stock_signal
+
+    if not price_available:
+        product.availability_note = raw_status if raw_status else 'Price unavailable'
+    elif out_of_stock_signal:
+        product.availability_note = 'Out of Stock'
+    else:
+        product.availability_note = ''
+
+    product.last_scraped_at = timezone.now()
     product.save()
 
-    if created or price_changed:
+    if (created or price_changed) and price_available:
         PriceHistory.objects.create(
             product=product,
             regular_price=regular_price,
@@ -194,7 +239,6 @@ def upsert_product(retailer: Retailer, raw: dict) -> Tuple[Optional[Product], bo
         )
 
     return product, created, price_changed
-
 
 def run_pipeline(retailer: Retailer, raw_products: list[dict], scrape_log: ScrapeLog) -> dict:
     """
