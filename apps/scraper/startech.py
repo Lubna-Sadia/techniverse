@@ -45,10 +45,47 @@ class StarTechScraper(BaseScraper):
         'gaming',
     ]
 
+# !! IMPORTANT:
+# This is the actual code for a full scrape. 
+# Currently using the one below to only scrape 
+# 10 products of each catagory for testing phase 
+
+    # def scrape_category(self, category: str) -> list[dict]:
+    #     products = []
+
+    #     for page in range(1, self.MAX_PAGES + 1):
+    #         url = f'{self.base_url}{category}?page={page}'
+    #         soup = self.get(url)
+
+    #         if soup is None:
+    #             break
+
+    #         items = soup.find_all('div', class_='p-item')
+
+    #         if not items:
+    #             # No more pages
+    #             break
+
+    #         for item in items:
+    #             try:
+    #                 product = self._parse_list_item(item, category)
+    #                 if product:
+    #                     products.append(product)
+    #             except Exception as e:
+    #                 logger.warning(f"StarTech: failed to parse list item: {e}")
+
+    #     # Enrich with detail page data (brand, specs, regular price, deadline)
+    #     self._enrich_from_detail_pages(products)
+    #     return products
+
+
+# Temporary smaller scrapping for testing
+
     def scrape_category(self, category: str) -> list[dict]:
         products = []
 
-        for page in range(1, self.MAX_PAGES + 1):
+        # 1. HARD CAP: For local testing and presentation, only pull page 1
+        for page in range(1, min(2, self.MAX_PAGES + 1)):
             url = f'{self.base_url}{category}?page={page}'
             soup = self.get(url)
 
@@ -58,7 +95,6 @@ class StarTechScraper(BaseScraper):
             items = soup.find_all('div', class_='p-item')
 
             if not items:
-                # No more pages
                 break
 
             for item in items:
@@ -69,9 +105,17 @@ class StarTechScraper(BaseScraper):
                 except Exception as e:
                     logger.warning(f"StarTech: failed to parse list item: {e}")
 
-        # Enrich with detail page data (brand, specs, regular price, deadline)
-        self._enrich_from_detail_pages(products)
-        return products
+        # 2. HARD CAP: Only enrich the first 10 items per category for the presentation
+        showcase_products = products[:10]
+
+        logger.info(f"StarTech: Capping enrichment to {len(showcase_products)} products for category '{category}' to protect disk storage.")
+        
+        # Enrich only the capped subset with detail page data
+        self._enrich_from_detail_pages(showcase_products)
+        
+        return showcase_products
+
+
 
     def _parse_list_item(self, item, category: str) -> dict | None:
         """Extract basic product info from a listing card."""
