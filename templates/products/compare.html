@@ -8,14 +8,35 @@
 .compare-scroll{overflow-x:auto;scrollbar-width:thin;scrollbar-color:rgba(59,130,246,0.3) transparent;}
 .compare-scroll::-webkit-scrollbar{height:4px;}
 .compare-scroll::-webkit-scrollbar-thumb{background:rgba(59,130,246,0.3);border-radius:2px;}
-.sticky-bar{position:sticky;top:64px;z-index:150;background:rgba(8,14,40,0.97);backdrop-filter:blur(20px);border-bottom:1px solid rgba(59,130,246,0.2);padding:10px 0;display:none;}
+
+/* Sticky mini bar — fixed positioning is the only reliable way to keep
+   this pinned to the viewport while the page (and the horizontal
+   compare-scroll container) scroll independently. */
+.sticky-bar{
+  position:fixed;
+  top:64px;
+  left:0;
+  right:0;
+  z-index:150;
+  background:rgba(8,14,40,0.97);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(59,130,246,0.2);
+  padding:10px 28px;
+  display:none;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+.sticky-bar::-webkit-scrollbar{display:none;}
 .sticky-bar.visible{display:block;}
+
 .spec-section-head{background:rgba(56,189,248,0.06);border-top:1px solid rgba(59,130,246,0.15);border-bottom:1px solid rgba(59,130,246,0.15);padding:9px 16px;font-family:'Space Grotesk',sans-serif;font-size:0.7rem;font-weight:600;color:#38bdf8;text-transform:uppercase;letter-spacing:0.9px;display:flex;align-items:center;gap:7px;}
 .spec-row-g{border-bottom:1px solid rgba(59,130,246,0.07);transition:background 0.15s;}
 .spec-row-g:hover{background:rgba(255,255,255,0.02);}
 .spec-k{padding:10px 16px;font-size:0.79rem;color:rgba(200,215,235,0.78);background:rgba(255,255,255,0.02);border-right:1px solid rgba(59,130,246,0.08);display:flex;align-items:center;}
 .spec-v{padding:10px 16px;font-size:0.82rem;color:#f0f6fc;border-right:1px solid rgba(59,130,246,0.07);display:flex;align-items:center;}
 .spec-na{color:rgba(148,163,184,0.3);font-style:italic;font-size:0.76rem;}
+.price-unavailable{color:rgba(148,163,184,0.55);font-style:italic;}
+
 .btn-buy-f{width:100%;background:transparent;border:1px solid rgba(56,189,248,0.35);color:#38bdf8;padding:8px 10px;border-radius:8px;font-size:0.75rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.2s;text-decoration:none;}
 .btn-buy-f:hover{border-color:#38bdf8;background:rgba(56,189,248,0.08);box-shadow:0 0 12px rgba(56,189,248,0.15);color:#38bdf8;}
 .btn-rem-f{width:100%;background:transparent;border:1px solid rgba(148,163,184,0.15);color:rgba(148,163,184,0.5);padding:7px 10px;border-radius:8px;font-size:0.72rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.2s;font-family:'Inter',sans-serif;}
@@ -45,9 +66,6 @@
   {% if products %}
   <div style="position:relative;padding:0 28px;">
     <div style="position:absolute;right:0;top:0;bottom:0;width:48px;background:linear-gradient(to left,#020817,transparent);z-index:10;pointer-events:none;"></div>
-    <div id="scrollHint" style="position:absolute;right:52px;top:12px;z-index:20;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;font-size:0.68rem;padding:4px 10px;border-radius:99px;display:flex;align-items:center;gap:5px;pointer-events:none;transition:opacity 0.3s;">
-      <svg fill="none" stroke="currentColor" stroke-width="2" width="11" height="11" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>scroll
-    </div>
 
     <div class="compare-scroll" id="cmpScroll">
       <div id="cmpInner" style="min-width:700px;">
@@ -57,32 +75,31 @@
           <div style="display:flex;align-items:flex-end;padding-bottom:8px;padding-left:4px;"><span style="font-size:0.7rem;color:rgba(148,163,184,0.35);">Product</span></div>
           {% for p in products %}
           <div id="fc_{{ p.id }}" style="background:rgba(255,255,255,0.04);border:1px solid rgba(59,130,246,0.18);border-radius:14px;padding:16px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;position:relative;">
-            {% if p.discount_percent > 0 %}<div style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;font-size:0.62rem;font-weight:700;padding:3px 12px;border-radius:99px;white-space:nowrap;">-{{ p.discount_percent }}% OFF</div>{% endif %}
-            <div style="width:90px;height:90px;background:rgba(255,255,255,0.03);border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;">{% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.title }}" style="width:100%;height:100%;object-fit:contain;padding:6px;" onerror="this.src='{% static 'images/placeholder.svg' %}'" />{% else %}<img src="{% static 'images/placeholder.svg' %}" alt="" style="width:60%;opacity:0.3;" />{% endif %}</div>
+            {% if p.price_available and p.discount_percent > 0 %}
+            <div style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;font-size:0.62rem;font-weight:700;padding:3px 12px;border-radius:99px;white-space:nowrap;">-{{ p.discount_percent }}% OFF</div>
+            {% endif %}
+
+            <div style="width:90px;height:90px;background:rgba(255,255,255,0.03);border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+              {% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.title }}" style="width:100%;height:100%;object-fit:contain;padding:6px;" onerror="this.src='{% static 'images/placeholder.svg' %}'" />
+              {% else %}<img src="{% static 'images/placeholder.svg' %}" alt="" style="width:60%;opacity:0.3;" />{% endif %}
+            </div>
+
             <div style="font-size:0.65rem;color:#38bdf8;text-transform:uppercase;letter-spacing:0.7px;">{{ p.retailer.name }}</div>
             <div style="font-size:0.76rem;font-weight:500;color:#f0f6fc;line-height:1.4;">{{ p.title|truncatechars:65 }}</div>
-            <div><div style="font-family:'Space Grotesk',sans-serif;font-size:1.05rem;font-weight:700;color:#f0f6fc;">৳{{ p.display_price|format_price }}</div>{% if p.has_offer %}<div style="font-size:0.67rem;color:rgba(148,163,184,0.4);text-decoration:line-through;">৳{{ p.regular_price|format_price }}</div>{% endif %}</div>
+
+            <div>
+              {% if p.price_available %}
+                <div style="font-family:'Space Grotesk',sans-serif;font-size:1.05rem;font-weight:700;color:#f0f6fc;">৳{{ p.display_price|format_price }}</div>
+                {% if p.has_offer %}<div style="font-size:0.67rem;color:rgba(148,163,184,0.4);text-decoration:line-through;">৳{{ p.regular_price|format_price }}</div>{% endif %}
+              {% else %}
+                <div class="price-unavailable" style="font-family:'Space Grotesk',sans-serif;font-size:0.95rem;font-weight:600;">Unavailable</div>
+              {% endif %}
+            </div>
+
             <a href="{{ p.source_url }}" target="_blank" rel="noopener" class="btn-buy-f"><svg fill="none" stroke="currentColor" stroke-width="2" width="12" height="12" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>Buy at {{ p.retailer.name }}</a>
             <button class="btn-rem-f" onclick="removeProduct('{{ p.id }}')"><svg fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>Remove</button>
           </div>
           {% endfor %}
-        </div>
-
-        <!-- STICKY MINI BAR -->
-        <div class="sticky-bar" id="stickyBar">
-          <div id="stickyInner" style="display:grid;gap:10px;">
-            <div style="display:flex;align-items:center;padding-left:4px;"><span style="font-size:0.7rem;color:rgba(148,163,184,0.35);">Spec</span></div>
-            {% for p in products %}
-            <div id="mc_{{ p.id }}" style="background:rgba(255,255,255,0.03);border:1px solid rgba(59,130,246,0.15);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:5px;">
-              <div style="font-size:0.73rem;font-weight:500;color:#f0f6fc;line-height:1.3;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;">{{ p.title|truncatechars:40 }}</div>
-              <div style="font-family:'Space Grotesk',sans-serif;font-size:0.88rem;font-weight:700;color:#f0f6fc;display:flex;align-items:center;gap:6px;">৳{{ p.display_price|format_price }}{% if p.has_offer %}<span style="font-size:0.62rem;color:rgba(148,163,184,0.4);text-decoration:line-through;font-weight:400;">৳{{ p.regular_price|format_price }}</span>{% endif %}</div>
-              <div style="display:flex;gap:6px;">
-                <a href="{{ p.source_url }}" target="_blank" rel="noopener" class="btn-buy-m"><svg fill="none" stroke="currentColor" stroke-width="2" width="10" height="10" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>Buy</a>
-                <button class="btn-trash-m" onclick="removeProduct('{{ p.id }}')" aria-label="Remove"><svg fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg><span class="tip">Remove</span></button>
-              </div>
-            </div>
-            {% endfor %}
-          </div>
         </div>
 
         <!-- SPEC TABLE -->
@@ -90,15 +107,50 @@
 
           <div class="spec-section-head"><svg fill="none" stroke="currentColor" stroke-width="2" width="12" height="12" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Pricing</div>
 
-          <div class="spec-row-g" style="display:grid;"><div class="spec-k">Offer Price</div>{% for p in products %}<div class="spec-v sc_{{ p.id }}">{% if p.has_offer %}৳{{ p.offer_price|format_price }}{% else %}<span class="spec-na">—</span>{% endif %}</div>{% endfor %}</div>
-          <div class="spec-row-g" style="display:grid;"><div class="spec-k">Regular Price</div>{% for p in products %}<div class="spec-v sc_{{ p.id }}"><s style="color:rgba(148,163,184,0.35);">৳{{ p.regular_price|format_price }}</s></div>{% endfor %}</div>
-          <div class="spec-row-g" style="display:grid;"><div class="spec-k">Discount</div>{% for p in products %}<div class="spec-v sc_{{ p.id }}">{% if p.discount_percent > 0 %}-{{ p.discount_percent }}% OFF{% else %}<span class="spec-na">—</span>{% endif %}</div>{% endfor %}</div>
+          <div class="spec-row-g" style="display:grid;">
+            <div class="spec-k">Offer Price</div>
+            {% for p in products %}
+            <div class="spec-v sc_{{ p.id }}">
+              {% if p.price_available and p.has_offer %}৳{{ p.offer_price|format_price }}
+              {% elif p.price_available %}<span class="spec-na">—</span>
+              {% else %}<span class="price-unavailable">Unavailable</span>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="spec-row-g" style="display:grid;">
+            <div class="spec-k">Regular Price</div>
+            {% for p in products %}
+            <div class="spec-v sc_{{ p.id }}">
+              {% if p.price_available %}<s style="color:rgba(148,163,184,0.35);">৳{{ p.regular_price|format_price }}</s>
+              {% else %}<span class="price-unavailable">Unavailable</span>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="spec-row-g" style="display:grid;">
+            <div class="spec-k">Discount</div>
+            {% for p in products %}
+            <div class="spec-v sc_{{ p.id }}">
+              {% if p.price_available and p.discount_percent > 0 %}-{{ p.discount_percent }}% OFF
+              {% else %}<span class="spec-na">—</span>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
 
           <div class="spec-section-head"><svg fill="none" stroke="currentColor" stroke-width="2" width="12" height="12" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>General</div>
 
           <div class="spec-row-g" style="display:grid;"><div class="spec-k">Brand</div>{% for p in products %}<div class="spec-v sc_{{ p.id }}">{{ p.brand|default:"—" }}</div>{% endfor %}</div>
           <div class="spec-row-g" style="display:grid;"><div class="spec-k">Category</div>{% for p in products %}<div class="spec-v sc_{{ p.id }}">{{ p.category.name|default:"—" }}</div>{% endfor %}</div>
           <div class="spec-row-g" style="display:grid;"><div class="spec-k">Retailer</div>{% for p in products %}<div class="spec-v sc_{{ p.id }}">{{ p.retailer.name }}</div>{% endfor %}</div>
+          <div class="spec-row-g" style="display:grid;">
+            <div class="spec-k">Availability</div>
+            {% for p in products %}
+            <div class="spec-v sc_{{ p.id }}">
+              {% if p.is_available %}In Stock{% else %}{{ p.availability_note|default:"Out of Stock" }}{% endif %}
+            </div>
+            {% endfor %}
+          </div>
 
           {% if all_spec_keys %}
           <div class="spec-section-head"><svg fill="none" stroke="currentColor" stroke-width="2" width="12" height="12" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M7 9H4M7 12H4M7 15H4M17 9h3M17 12h3M17 15h3M9 7V4M12 7V4M15 7V4M9 17v3M12 17v3M15 17v3"/></svg>Specifications</div>
@@ -109,6 +161,30 @@
 
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- STICKY MINI BAR — separate from compare-scroll so position:fixed works correctly -->
+  <div class="sticky-bar" id="stickyBar">
+    <div id="stickyInner" style="display:grid;gap:10px;min-width:700px;">
+      <div style="display:flex;align-items:center;padding-left:4px;"><span style="font-size:0.7rem;color:rgba(148,163,184,0.35);">Product</span></div>
+      {% for p in products %}
+      <div id="mc_{{ p.id }}" style="background:rgba(255,255,255,0.03);border:1px solid rgba(59,130,246,0.15);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:5px;">
+        <div style="font-size:0.73rem;font-weight:500;color:#f0f6fc;line-height:1.3;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;">{{ p.title|truncatechars:40 }}</div>
+        <div style="font-family:'Space Grotesk',sans-serif;font-size:0.88rem;font-weight:700;color:#f0f6fc;display:flex;align-items:center;gap:6px;">
+          {% if p.price_available %}
+            ৳{{ p.display_price|format_price }}
+            {% if p.has_offer %}<span style="font-size:0.62rem;color:rgba(148,163,184,0.4);text-decoration:line-through;font-weight:400;">৳{{ p.regular_price|format_price }}</span>{% endif %}
+          {% else %}
+            <span class="price-unavailable" style="font-size:0.82rem;">Unavailable</span>
+          {% endif %}
+        </div>
+        <div style="display:flex;gap:6px;">
+          <a href="{{ p.source_url }}" target="_blank" rel="noopener" class="btn-buy-m"><svg fill="none" stroke="currentColor" stroke-width="2" width="10" height="10" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>Buy</a>
+          <button class="btn-trash-m" onclick="removeProduct('{{ p.id }}')" aria-label="Remove"><svg fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg><span class="tip">Remove</span></button>
+        </div>
+      </div>
+      {% endfor %}
     </div>
   </div>
 
@@ -141,8 +217,7 @@ function applyGrid(){
 
 function removeProduct(id){
   products = products.filter(p => p !== id);
-
-  // Update sessionStorage
+// Update sessionStorage
   try{
     let list = JSON.parse(sessionStorage.getItem('tv_compare_ids')) || {};
     delete list[id];
@@ -157,7 +232,7 @@ function removeProduct(id){
     return;
   }
 
-  // Remove full card
+// Remove full card
   const fc = document.getElementById('fc_'+id);
   if(fc) fc.remove();
 
@@ -188,23 +263,44 @@ function showEmpty(){
       <p style="color:rgba(148,163,184,0.6);margin-top:8px;line-height:1.7;">You need at least 2 products.<br>Browse and click <strong style="color:#38bdf8;">+ Compare</strong> to add them.</p>
       <a href="/products/" class="btn btn--primary" style="margin-top:24px;"><svg fill="none" stroke="currentColor" stroke-width="2" width="15" height="15" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>Browse Products</a>
     </div>`;
+  const sb = document.getElementById('stickyBar');
+  if(sb) sb.remove();
 }
 
-// Sticky bar logic
+// ── Sticky bar: pinned via position:fixed, shown once the full
+// header row scrolls above the navbar (64px), hidden otherwise.
+// Horizontal scroll position is mirrored from the main compare-scroll
+// container so columns stay aligned.
 const fullRow = document.getElementById('fullRow');
 const stickyBar = document.getElementById('stickyBar');
-function checkSticky(){
-  if(!fullRow||!stickyBar) return;
-  const rect = fullRow.getBoundingClientRect();
-  if(rect.bottom < 70){ stickyBar.classList.add('visible'); }
-  else { stickyBar.classList.remove('visible'); }
-}
-window.addEventListener('scroll', checkSticky, {passive:true});
+const cmpScroll = document.getElementById('cmpScroll');
+const specTable = document.getElementById('specTable');
 
-// Scroll hint
-const scEl = document.getElementById('cmpScroll');
-const hint = document.getElementById('scrollHint');
-if(scEl&&hint){ scEl.addEventListener('scroll',()=>{ if(scEl.scrollLeft>20) hint.style.opacity='0'; }); }
+function checkSticky(){
+  if(!fullRow || !stickyBar) return;
+  const rect = fullRow.getBoundingClientRect();
+  if(rect.bottom < 64){
+    if(!stickyBar.classList.contains('visible')){
+      stickyBar.classList.add('visible');
+    }
+    const barHeight = stickyBar.offsetHeight;
+    specTable.style.marginTop = barHeight + 'px';
+  } else {
+    stickyBar.classList.remove('visible');
+    specTable.style.marginTop = '0';
+  }
+}
+
+function syncStickyScroll(){
+  if(cmpScroll && stickyBar){
+    stickyBar.scrollLeft = cmpScroll.scrollLeft;
+  }
+}
+
+window.addEventListener('scroll', checkSticky, {passive:true});
+if(cmpScroll){
+  cmpScroll.addEventListener('scroll', syncStickyScroll, {passive:true});
+}
 
 // Init
 applyGrid();
